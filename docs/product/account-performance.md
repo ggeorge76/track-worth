@@ -96,9 +96,10 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - **Overall growth** of the tracked accounts in view (it follows the filter, like everything on the
   start page) is a line on the net-worth card: `Growth +8.4% · 5 accounts` / `+5.2%/yr`. It's in the
   base currency and labelled "includes currency changes" when currencies are mixed.
-- **Switch: Total | Per year**, one setting for the whole list, placed with the
-  sort/filter controls and **remembered** like sort and filter (`trackworth.accountList` in
-  localStorage).
+- **Switch: Total | Per year**, one setting for the whole list, on the net-worth card next to the
+  overall growth line (the controls row above the list has no room at phone width), and
+  **remembered** like sort and filter (`trackworth.accountList` in localStorage). In per-year mode,
+  accounts whose first entry is less than a year old show no badge.
 
 ## Rules
 
@@ -120,7 +121,7 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 2. **Account details:** the Track growth switch and unit, the investments list and popup, the
    Performance card. ✅
 3. **Account list:** the growth badges, overall growth on the net-worth card, the Total | Per year
-   switch (remembered).
+   switch (remembered). ✅
 4. **Later, if wanted:** a price per unit to fill in the balance ("today's gold price × grams"),
    deposit details (rate, maturity date), growth in Insights by tag, loans, an entries CSV export.
 

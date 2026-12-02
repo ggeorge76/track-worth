@@ -4,8 +4,18 @@ import type { AccountRow as Row } from '@/domain/accountList';
 import { LIQUIDITY_COLORS, LIQUIDITY_LABELS, type Liquidity } from '@/domain/liquidity';
 import { formatMoney } from '@/domain/money';
 import { describeDateAgo } from '@/domain/relativeDate';
+import { TONE_CLASS, type GrowthFigure } from './growthText';
 
-export function AccountRow({ row, today }: { row: Row; today: string }) {
+export function AccountRow({
+  row,
+  today,
+  growth,
+}: {
+  row: Row;
+  today: string;
+  /** For accounts that track growth and have a figure (R-G7). */
+  growth?: GrowthFigure | null | undefined;
+}) {
   const { account, current } = row;
   const level = account.liquidity as Liquidity;
   return (
@@ -30,12 +40,22 @@ export function AccountRow({ row, today }: { row: Row; today: string }) {
             </span>
           </span>
         </span>
-        <span
-          className={`shrink-0 text-right font-semibold tabular-nums ${
-            current && current.amountMinor < 0 ? 'text-negative' : 'text-ink'
-          }`}
-        >
-          {current ? formatMoney(current.amountMinor, account.currency) : '—'}
+        <span className="flex shrink-0 flex-col items-end">
+          <span
+            className={`font-semibold tabular-nums ${
+              current && current.amountMinor < 0 ? 'text-negative' : 'text-ink'
+            }`}
+          >
+            {current ? formatMoney(current.amountMinor, account.currency) : '—'}
+          </span>
+          {growth && (
+            <span
+              aria-label={growth.label}
+              className={`mt-0.5 text-xs font-medium tabular-nums ${TONE_CLASS[growth.tone]}`}
+            >
+              {growth.text}
+            </span>
+          )}
         </span>
       </a>
     </li>

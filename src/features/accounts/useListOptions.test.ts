@@ -22,4 +22,17 @@ describe('loadListOptions', () => {
     );
     expect(loadListOptions()).toEqual(DEFAULT_LIST_OPTIONS);
   });
+
+  it('remembers the growth mode, and keeps options saved before it existed', () => {
+    const saved = { ...DEFAULT_LIST_OPTIONS, growth: 'per-year', groupByTag: true };
+    localStorage.setItem('trackworth.accountList', JSON.stringify(saved));
+    expect(loadListOptions()).toEqual(saved);
+    const older: Partial<typeof DEFAULT_LIST_OPTIONS> = {
+      ...DEFAULT_LIST_OPTIONS,
+      groupByTag: true,
+    };
+    delete older.growth;
+    localStorage.setItem('trackworth.accountList', JSON.stringify(older));
+    expect(loadListOptions()).toEqual({ ...older, growth: 'total' });
+  });
 });

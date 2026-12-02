@@ -119,8 +119,8 @@ how each account and their total net worth change over time. All data lives in r
 | R-G4 | Per-year growth (money-weighted, XIRR), shown once the first entry is a year old.                                                                                          | ✅     |
 | R-G5 | With a unit: units held, average cost per unit, value per unit.                                                                                                            | ✅     |
 | R-G6 | No figure when it can't be right (no balance, or a balance older than the latest investment), with a plain explanation.                                                    | ✅     |
-| R-G7 | Growth badge per tracked account in the list, and overall growth of the tracked accounts in view (follows the filter), in the base currency.                               | ⬜     |
-| R-G8 | One Total / Per year switch for the list and details, remembered like sort and filter.                                                                                     | ⬜     |
+| R-G7 | Growth badge per tracked account in the list, and overall growth of the tracked accounts in view (follows the filter), in the base currency.                               | ✅     |
+| R-G8 | One Total / Per year switch for the list and details, remembered like sort and filter.                                                                                     | ✅     |
 
 ## Non-functional requirements
 

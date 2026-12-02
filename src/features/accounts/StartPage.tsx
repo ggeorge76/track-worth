@@ -2,15 +2,25 @@ import { useState } from 'react';
 import { hrefFor } from '@/app/router';
 import { useToday } from '@/app/useToday';
 import { FilterIcon, GroupIcon, PlusIcon, WalletIcon } from '@/components/icons';
-import { buildAccountList, isFiltered, matchesFilter, tagsInUse } from '@/domain/accountList';
+import { Segmented } from '@/components/Segmented';
+import {
+  buildAccountList,
+  isFiltered,
+  matchesFilter,
+  tagsInUse,
+  type GrowthMode,
+} from '@/domain/accountList';
+import { formatIsoDate } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
 import { hasBalances, netWorthInBase } from '@/domain/netWorth';
-import type { DataFile } from '@/domain/schema';
+import { accountPerformance, overallGrowth } from '@/domain/performance';
+import type { Account, DataFile } from '@/domain/schema';
 import { RatesNote } from '@/features/fx/RatesNote';
 import { useExchangeRates } from '@/features/fx/useExchangeRates';
 import { NetWorthTrend } from '@/features/trends/NetWorthTrend';
 import { useOutOfView } from './useOutOfView';
 import { AccountRow } from './AccountRow';
+import { growthFigure, TONE_CLASS } from './growthText';
 import { useListOptions } from './useListOptions';
 import { FilterSheet } from './FilterSheet';
 
@@ -34,6 +44,19 @@ export function StartPage({ data }: { data: DataFile }) {
   const showTotal = hasBalances(counted);
   const totals = netWorthInBase(counted, fx, today);
   const { groups, shown, total } = buildAccountList(data.accounts, data.balances, options);
+  // Growth (ADR-0020): a badge per tracked account, and overall for the accounts counted above.
+  const rowGrowth = (account: Account) => {
+    if (account.kind !== 'asset' || !account.performance) return null;
+    const p = accountPerformance(account, data.balances, data.investments, today);
+    return p.status === 'ok' ? growthFigure(options.growth, p.growthPercent, p.perYear) : null;
+  };
+  const overall = overallGrowth(counted.accounts, data.balances, data.investments, fx, today);
+  const overallFigure = overall
+    ? growthFigure(options.growth, overall.growthPercent, overall.perYear)
+    : null;
+  const setGrowthMode = (growth: GrowthMode) => {
+    setOptions({ ...options, growth });
+  };
   const [headline, scrolledPast] = useOutOfView<HTMLDivElement>();
   const netWorthText = showTotal ? formatMoney(totals.netMinor, fx.base) : '—';
   const openFilter = () => {
@@ -93,6 +116,43 @@ export function StartPage({ data }: { data: DataFile }) {
             <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums text-ink-faint">—</p>
           )}
         </div>
+        {overall && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-ink-soft">
+              <span className="font-medium">Growth</span>{' '}
+              {overallFigure ? (
+                <span
+                  aria-label={overallFigure.label}
+                  className={`font-semibold tabular-nums ${TONE_CLASS[overallFigure.tone]}`}
+                >
+                  {overallFigure.text}
+                </span>
+              ) : overall.perYear.status === 'too-soon' ? (
+                <span className="text-ink-muted">
+                  per year from {formatIsoDate(overall.perYear.from)}
+                </span>
+              ) : (
+                <span className="text-ink-muted">—</span>
+              )}
+              <span className="text-ink-muted">
+                {' '}
+                · {overall.accounts} {overall.accounts === 1 ? 'account' : 'accounts'}
+                {overall.includesCurrencyChanges && ', includes currency changes'}
+              </span>
+            </p>
+            <div className="w-40">
+              <Segmented
+                label="Show growth"
+                value={options.growth}
+                options={[
+                  { value: 'total', label: 'Total' },
+                  { value: 'per-year', label: 'Per year' },
+                ]}
+                onChange={setGrowthMode}
+              />
+            </div>
+          </div>
+        )}
         <RatesNote unconverted={totals.unconverted} problem={loaded?.problem} />
         <NetWorthTrend data={counted} fx={fx} />
         {data.accounts.some((acc) => !acc.archived) && (
@@ -195,7 +255,12 @@ export function StartPage({ data }: { data: DataFile }) {
                   className="mt-3 divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-line"
                 >
                   {group.rows.map((row) => (
-                    <AccountRow key={row.account.id} row={row} today={today} />
+                    <AccountRow
+                      key={row.account.id}
+                      row={row}
+                      today={today}
+                      growth={rowGrowth(row.account)}
+                    />
                   ))}
                 </ul>
               ) : (
@@ -205,7 +270,12 @@ export function StartPage({ data }: { data: DataFile }) {
                   </h2>
                   <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-line">
                     {group.rows.map((row) => (
-                      <AccountRow key={row.account.id} row={row} today={today} />
+                      <AccountRow
+                        key={row.account.id}
+                        row={row}
+                        today={today}
+                        growth={rowGrowth(row.account)}
+                      />
                     ))}
                   </ul>
                 </section>
