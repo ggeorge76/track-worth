@@ -1,4 +1,4 @@
-import { makeAccount, makeEntry, makeFile } from '@/test/builders';
+import { makeAccount, makeEntry, makeFile, makeInvestment } from '@/test/builders';
 import type { DataFile } from '../schema';
 import { threeWayMerge } from './merge';
 
@@ -247,5 +247,54 @@ describe('deletions', () => {
         .data.balances.map((e) => e.id)
         .sort(),
     ).toEqual(['R', 'e2']);
+  });
+});
+
+describe('investment entries merge automatically (ADR-0020)', () => {
+  const withEntry = edit(base, () => ({
+    investments: [makeInvestment({ id: 'i1', accountId: 'a', amountMinor: 100, recordedAt: T(0) })],
+  }));
+  const ids = (d: DataFile) => d.investments.map((e) => `${e.id}:${String(e.amountMinor)}`).sort();
+
+  it('keeps entries added on both sides, even on the same day', () => {
+    const local = edit(withEntry, (d) => ({
+      investments: [
+        ...d.investments,
+        makeInvestment({ id: 'i2', accountId: 'a', amountMinor: 5, recordedAt: T(1) }),
+      ],
+    }));
+    const remote = edit(withEntry, (d) => ({
+      investments: [
+        ...d.investments,
+        makeInvestment({ id: 'i3', accountId: 'a', amountMinor: 7, recordedAt: T(1) }),
+      ],
+    }));
+    expect(ids(threeWayMerge(withEntry, local, remote).data)).toEqual(['i1:100', 'i2:5', 'i3:7']);
+  });
+
+  it('takes the later edit, keeps an edit over a delete, and applies one-sided deletes', () => {
+    const edited = (amountMinor: number, h: number) =>
+      edit(withEntry, () => ({
+        investments: [makeInvestment({ id: 'i1', accountId: 'a', amountMinor, recordedAt: T(h) })],
+      }));
+    const deleted = edit(withEntry, () => ({ investments: [] }));
+    expect(ids(threeWayMerge(withEntry, edited(200, 2), edited(300, 1)).data)).toEqual(['i1:200']);
+    expect(ids(threeWayMerge(withEntry, edited(200, 2), deleted).data)).toEqual(['i1:200']);
+    expect(ids(threeWayMerge(withEntry, deleted, edited(300, 1)).data)).toEqual(['i1:300']);
+    expect(ids(threeWayMerge(withEntry, deleted, withEntry).data)).toEqual([]);
+  });
+
+  it('drops entries of an account deleted on the other side', () => {
+    const local = edit(withEntry, (d) => ({
+      investments: [
+        ...d.investments,
+        makeInvestment({ id: 'i2', accountId: 'b', amountMinor: 5, recordedAt: T(1) }),
+      ],
+    }));
+    const remote = edit(withEntry, (d) => ({
+      accounts: d.accounts.filter((a) => a.id !== 'b'),
+      balances: d.balances.filter((b) => b.accountId !== 'b'),
+    }));
+    expect(ids(threeWayMerge(withEntry, local, remote).data)).toEqual(['i1:100']);
   });
 });

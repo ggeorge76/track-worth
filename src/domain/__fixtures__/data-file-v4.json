@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 4,
+  "updatedAt": "2026-11-20T08:00:00.000Z",
+  "baseCurrency": "INR",
+  "settings": { "financialYearStartMonth": 4, "customTags": ["🪙 Gold"] },
+  "accounts": [
+    {
+      "id": "acc-gold",
+      "name": "Digital gold 🪙",
+      "kind": "asset",
+      "tag": "🪙 Gold",
+      "liquidity": 4,
+      "currency": "INR",
+      "balanceSource": "Gold app",
+      "archived": false,
+      "createdAt": "2024-03-01T09:00:00.000Z"
+    },
+    {
+      "id": "acc-loan",
+      "name": "Car loan",
+      "kind": "liability",
+      "tag": "Loan",
+      "liquidity": 1,
+      "currency": "INR",
+      "archived": false,
+      "note": "Made-up test data",
+      "createdAt": "2024-05-01T09:00:00.000Z"
+    }
+  ],
+  "balances": [
+    {
+      "id": "bal-1",
+      "accountId": "acc-gold",
+      "date": "2026-11-01",
+      "amountMinor": 8050000,
+      "recordedAt": "2026-11-01T09:00:00.000Z"
+    },
+    {
+      "id": "bal-2",
+      "accountId": "acc-loan",
+      "date": "2026-11-01",
+      "amountMinor": -25000000,
+      "note": "after the October payment",
+      "recordedAt": "2026-11-01T09:05:00.000Z"
+    }
+  ],
+  "netWorthHistory": [{ "date": "2023-03-31", "amountMinor": 150000000, "currency": "INR" }]
+}
