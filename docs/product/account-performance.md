@@ -44,9 +44,11 @@ balance already includes it.
 
 ## Screens
 
-### Turning it on (account details → edit)
+### Turning it on (account details → "Track growth…")
 
-- **Track growth** switch on asset accounts. Off by default; existing accounts are unchanged.
+- **Track growth…** under "Manage account" on asset accounts opens a popup with a **Track growth**
+  switch. Off by default; existing accounts are unchanged. Once on, the pencil on the Growth card
+  opens the same popup.
 - **Unit** (optional): `g`, `units`, `coins` or anything short. Shown only when tracking is on. With
   a unit, entries ask for a quantity.
 - Turning tracking off hides the card but keeps the entries (turning it back on shows them again).
@@ -55,18 +57,20 @@ balance already includes it.
 ### Performance card (account details, under the balance)
 
 ```
-Growth                              Total | Per year
-+₹6,500   +6.8%                     (≈ +2.9% a year)
+Growth                                              ✎
++₹6,500   +6.8%
++2.9% a year · since 1 Mar 2024
 Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 12.2 g · avg cost ₹6,333/g · now ₹6,598/g
 ```
 
-- **Total | Per year** here mirrors the list's switch (one setting, see below).
+- The card shows **both** total and per-year growth (there's room for both on one account); the
+  Total | Per year switch is for the account list only.
 - When there's no figure, it says why, in plain words:
   - "Add a balance to see growth."
   - "Your latest balance (3 Nov) is older than your last purchase or sale (10 Nov). Update the
     balance to see growth."
-  - "Per year shows once your first investment is a year old."
+  - "Per year shows from 1 Mar 2027" (until the first entry is a year old).
 - Colours: `text-positive` / `text-negative`. No arrows, no streaks, no "great job".
 
 ### Investments list (account details)
@@ -74,7 +78,8 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - Under the card, newest first: date, kind, money, quantity, note. Short list with "Show all", like
   the balance history.
 - **Add investment** opens a popup:
-  - **Kind**: Invested · Sold / redeemed · Paid out to me · Reward (segmented control);
+  - **Kind**: Invested · Sold · Paid out · Reward (segmented control, with a one-line hint). Reward is
+    offered only when the account has a unit, since it's recorded as a quantity;
   - **date** (default today, not in the future);
   - **amount** (hidden for Reward);
   - **quantity** (only with a unit; required for Reward);
@@ -91,7 +96,7 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - **Overall growth** of the tracked accounts in view (it follows the filter, like everything on the
   start page) is a line on the net-worth card: `Growth +8.4% · 5 accounts` / `+5.2%/yr`. It's in the
   base currency and labelled "includes currency changes" when currencies are mixed.
-- **Switch: Total | Per year**, one setting for the whole list (and the details card), placed with the
+- **Switch: Total | Per year**, one setting for the whole list, placed with the
   sort/filter controls and **remembered** like sort and filter (`trackworth.accountList` in
   localStorage).
 
@@ -113,7 +118,7 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 1. **Data:** schema v5 (`investments`, `account.performance`), migration from v4, `investments.json`
    load/save/merge, domain functions for growth, %, per-year, quantities, with full tests. No UI.
 2. **Account details:** the Track growth switch and unit, the investments list and popup, the
-   Performance card.
+   Performance card. ✅
 3. **Account list:** the growth badges, overall growth on the net-worth card, the Total | Per year
    switch (remembered).
 4. **Later, if wanted:** a price per unit to fill in the balance ("today's gold price × grams"),
