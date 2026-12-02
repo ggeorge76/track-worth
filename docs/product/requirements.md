@@ -109,7 +109,7 @@ how each account and their total net worth change over time. All data lives in r
 | R-S5 | Multi-currency net worth: rates from Frankfurter, with your own rates as overrides; a Currencies page converts any amount (ADR-0018). | ✅     |
 | R-S6 | Financial year start month (default April, i.e. April–March). Used by R-V2.                                                           | ✅     |
 
-### Account performance (proposed: ADR-0020, [spec](account-performance.md))
+### Account performance (ADR-0020, [spec](account-performance.md))
 
 | ID   | Requirement                                                                                                                                                                | Status |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |

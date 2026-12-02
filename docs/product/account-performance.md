@@ -1,6 +1,6 @@
 # Account performance (spec)
 
-Status: **proposed** (with [ADR-0020](../adr/0020-account-performance-from-investment-entries.md)).
+Status: **accepted** (with [ADR-0020](../adr/0020-account-performance-from-investment-entries.md)).
 Requirements R-G1 … R-G8 in [requirements.md](requirements.md).
 
 ## Goal
@@ -64,8 +64,8 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - **Total | Per year** here mirrors the list's switch (one setting, see below).
 - When there's no figure, it says why, in plain words:
   - "Add a balance to see growth."
-  - "Your latest balance (3 Nov) is older than your last investment (10 Nov). Update the balance to
-    see growth."
+  - "Your latest balance (3 Nov) is older than your last purchase or sale (10 Nov). Update the
+    balance to see growth."
   - "Per year shows once your first investment is a year old."
 - Colours: `text-positive` / `text-negative`. No arrows, no streaks, no "great job".
 
@@ -104,7 +104,7 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - Per year is shown only when the first entry is at least 1 year before the "as of" date, and only if
   the calculation converges.
 - Growth uses the latest balance on or before today. If that balance is older than the latest
-  **Invested** entry, there's no growth figure (see the card messages).
+  **Invested** or **Sold** entry, there's no growth figure (see the card messages).
 - Deleting an account deletes its entries (same confirmation as today).
 - The JSON export includes entries. CSV export of entries: later.
 

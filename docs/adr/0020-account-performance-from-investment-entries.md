@@ -1,6 +1,6 @@
 ---
 # MADR 4.0 — https://adr.github.io/madr/
-status: Proposed
+status: Accepted
 date: 2026-12-02
 decision-makers: [project owner]
 ---
@@ -112,8 +112,8 @@ As of a date (today by default), for one account:
 The app shows **no figure** rather than a wrong one:
 
 - Before any balance exists, there's no value.
-- If the latest balance is older than the latest `invested` entry, the balance doesn't include that
-  money yet. The app asks for an updated balance instead of showing growth.
+- If the latest balance is older than the latest `invested` or `sold` entry, the balance doesn't
+  reflect that purchase or sale yet. The app asks for an updated balance instead of showing growth.
 - If paid is 0 (e.g. only rewards), there's no %.
 
 ### Where it lives (ADR-0014, ADR-0015)

@@ -26,4 +26,4 @@ this index. Accepted ADRs are immutable. Supersede them with a new ADR instead o
 | [0017](0017-earlier-net-worth-history.md)                   | Keep earlier net-worth history as monthly totals, apart from accounts            | Accepted                                                           |
 | [0018](0018-currency-conversion.md)                         | Show totals in a base currency, with rates from Frankfurter                      | Accepted                                                           |
 | [0019](0019-android-google-sign-in.md)                      | Android sign-in with Google's native authorization API, with no stored tokens    | Accepted                                                           |
-| [0020](0020-account-performance-from-investment-entries.md) | Show how an account is performing, from dated investment entries                 | Proposed                                                           |
+| [0020](0020-account-performance-from-investment-entries.md) | Show how an account is performing, from dated investment entries                 | Accepted                                                           |

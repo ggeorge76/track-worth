@@ -192,5 +192,6 @@ export function deleteAccount(data: DataFile, accountId: string): DataFile {
     ...data,
     accounts: data.accounts.filter((a) => a.id !== accountId),
     balances: data.balances.filter((b) => b.accountId !== accountId),
+    investments: data.investments.filter((e) => e.accountId !== accountId),
   });
 }

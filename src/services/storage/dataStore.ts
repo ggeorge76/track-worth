@@ -5,11 +5,14 @@ import {
   ACCOUNTS_FILE,
   accountsFileSchema,
   balanceFileSchema,
+  INVESTMENTS_FILE,
+  investmentsFileSchema,
   LEGACY_FILE,
   parseStoredFile,
   SETTINGS_FILE,
   settingsFileSchema,
   type BalanceFile,
+  type InvestmentsFile,
 } from '@/domain/storage/files';
 import {
   assembleDataset,
@@ -24,8 +27,9 @@ import { DriveError, type DriveClient, type DriveItem } from '@/services/drive/d
 import type { z } from 'zod';
 
 /**
- * The user's data in Google Drive, split into settings.json, accounts.json and one file per
- * financial year under balances/ (ADR-0014), with a local copy on the device.
+ * The user's data in Google Drive, split into settings.json, accounts.json, one file per
+ * financial year under balances/ (ADR-0014) and investments.json once there are investment
+ * entries (ADR-0020), with a local copy on the device.
  */
 
 export type DriveApi = Pick<
@@ -91,6 +95,7 @@ export function sameData(a: DataFile, b: DataFile): boolean {
       accounts: d.accounts,
       balances: [...d.balances].sort((x, y) => x.id.localeCompare(y.id)),
       netWorthHistory: d.netWorthHistory,
+      investments: [...d.investments].sort((x, y) => x.id.localeCompare(y.id)),
     });
   return canonical(a) === canonical(b);
 }
@@ -194,7 +199,7 @@ export function createDataStore({
 
     // Every file already in Drive, so a save updates it rather than creating a duplicate.
     const files: Record<string, StoredRef> = {};
-    for (const name of [SETTINGS_FILE, ACCOUNTS_FILE]) {
+    for (const name of [SETTINGS_FILE, ACCOUNTS_FILE, INVESTMENTS_FILE]) {
       const item = children.get(name);
       if (item) files[name] = { id: item.id, version: item.version };
     }
@@ -239,14 +244,26 @@ export function createDataStore({
       }),
     );
 
+    const investmentsItem = children.get(INVESTMENTS_FILE);
+    const investments: InvestmentsFile | null = investmentsItem
+      ? parse(
+          investmentsFileSchema,
+          await read(INVESTMENTS_FILE, investmentsItem),
+          INVESTMENTS_FILE,
+        )
+      : null;
+
     let data: DataFile;
     try {
-      data = assembleDataset(settings, accounts, balances);
+      data = assembleDataset(settings, accounts, balances, investments);
     } catch (err) {
       if (err instanceof MissingBalanceFileError) throw missingFile(err.file);
       throw new StoreError(`Your data couldn’t be read: ${String(err)}`, 'invalid');
     }
-    return { data, snapshot: { ...base, layout: { settings, accounts, balances } } };
+    return {
+      data,
+      snapshot: { ...base, layout: { settings, accounts, balances, investments } },
+    };
   }
 
   function missingFile(path: string): StoreError {

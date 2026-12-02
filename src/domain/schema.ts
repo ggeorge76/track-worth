@@ -3,6 +3,7 @@ import { dataFileV1Schema } from './migrations/v1';
 import { migrateV1ToV2 } from './migrations/v1ToV2';
 import { dataFileV2Schema } from './migrations/v2';
 import { dataFileV3Schema } from './migrations/v3';
+import { dataFileV4Schema } from './migrations/v4';
 import { DEFAULT_FINANCIAL_YEAR_START_MONTH } from './settings';
 
 /**
@@ -15,7 +16,7 @@ import { DEFAULT_FINANCIAL_YEAR_START_MONTH } from './settings';
  * - Never remove or rename a field without a migration; old files must keep loading.
  * - Money is always stored as integer minor units (cents) + ISO 4217 currency code.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const id = z.string().min(1).max(64);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code like "USD"');
@@ -44,6 +45,11 @@ export const accountSchema = z.object({
   archived: z.boolean(),
   /** Notes. Free text. */
   note: z.string().max(2000).optional(),
+  /**
+   * Present when the account tracks performance (ADR-0020). `unit` (e.g. "g", "units") turns on
+   * quantities for its investment entries.
+   */
+  performance: z.object({ unit: z.string().trim().min(1).max(12).optional() }).optional(),
   createdAt: z.iso.datetime(),
 });
 
@@ -61,6 +67,48 @@ export const balanceEntrySchema = z.object({
   /** When the entry was created or last changed. */
   recordedAt: z.iso.datetime(),
 });
+
+/**
+ * A positive quantity (grams, units, coins) as a decimal string with up to 6 places, e.g. "0.15".
+ * Strings keep the stored JSON readable and exact; domain/quantity.ts does the arithmetic.
+ */
+export const quantitySchema = z
+  .string()
+  .regex(/^\d{1,9}(\.\d{1,6})?$/, 'Expected a quantity like "12.5"')
+  .refine((q) => /[1-9]/.test(q), 'A quantity must be more than 0');
+
+export const investmentTypeSchema = z.enum(['invested', 'sold', 'paid-out', 'reward']);
+
+/**
+ * Money or units moving in or out of a tracked account (ADR-0020):
+ * - `invested`: the user paid `amountMinor` (and got `quantity`);
+ * - `sold`: part of the holding was sold or redeemed for `amountMinor`;
+ * - `paid-out`: the holding paid `amountMinor` out to the user (e.g. interest to the bank);
+ * - `reward`: `quantity` was added at no cost (e.g. interest paid in grams). No money moves.
+ * Amounts are positive; `type` says which way they went.
+ */
+export const investmentEntrySchema = z
+  .object({
+    id,
+    accountId: id,
+    date: z.iso.date(),
+    type: investmentTypeSchema,
+    amountMinor: z.int().positive().optional(),
+    quantity: quantitySchema.optional(),
+    note: z.string().max(500).optional(),
+    /** When the entry was created or last changed. */
+    recordedAt: z.iso.datetime(),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.type === 'reward') {
+      if (entry.amountMinor !== undefined)
+        ctx.addIssue({ code: 'custom', message: 'A reward has no amount (nothing was paid)' });
+      if (entry.quantity === undefined)
+        ctx.addIssue({ code: 'custom', message: 'A reward needs a quantity' });
+    } else if (entry.amountMinor === undefined) {
+      ctx.addIssue({ code: 'custom', message: `An "${entry.type}" entry needs an amount` });
+    }
+  });
 
 export const settingsSchema = z.object({
   /** 1 = January … 12 = December. Financial year runs from this month for 12 months. */
@@ -89,6 +137,8 @@ export const dataFileSchema = z
     balances: z.array(balanceEntrySchema),
     /** Earlier monthly totals (ADR-0017). Only the net-worth chart uses them. */
     netWorthHistory: z.array(historyPointSchema),
+    /** Investment entries of accounts that track performance (ADR-0020). */
+    investments: z.array(investmentEntrySchema),
   })
   .superRefine((file, ctx) => {
     const historyDays = new Set<string>();
@@ -128,6 +178,16 @@ export const dataFileSchema = z
       }
       accountDays.add(day);
     }
+    const investmentIds = new Set<string>();
+    for (const entry of file.investments) {
+      if (investmentIds.has(entry.id)) {
+        ctx.addIssue({ code: 'custom', message: `Duplicate investment id ${entry.id}` });
+      }
+      investmentIds.add(entry.id);
+      if (!accountIds.has(entry.accountId)) {
+        ctx.addIssue({ code: 'custom', message: `Investment ${entry.id} has no account` });
+      }
+    }
   });
 
 export type AccountKind = z.infer<typeof accountKindSchema>;
@@ -136,6 +196,8 @@ export type BalanceEntry = z.infer<typeof balanceEntrySchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 export type DataFile = z.infer<typeof dataFileSchema>;
 export type HistoryPoint = z.infer<typeof historyPointSchema>;
+export type InvestmentType = z.infer<typeof investmentTypeSchema>;
+export type InvestmentEntry = z.infer<typeof investmentEntrySchema>;
 
 export type ParseResult =
   | { ok: true; data: DataFile; migratedFrom?: number }
@@ -149,6 +211,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   2: (raw) => ({ ...dataFileV2Schema.parse(raw), schemaVersion: 3 }),
   // v4 adds earlier net-worth history (ADR-0017), empty for existing data.
   3: (raw) => ({ ...dataFileV3Schema.parse(raw), schemaVersion: 4, netWorthHistory: [] }),
+  // v5 adds investment entries (ADR-0020), none for existing data.
+  4: (raw) => ({ ...dataFileV4Schema.parse(raw), schemaVersion: 5, investments: [] }),
 };
 
 /**
@@ -196,5 +260,6 @@ export function createEmptyDataFile(baseCurrency: string, now: Date = new Date()
     accounts: [],
     balances: [],
     netWorthHistory: [],
+    investments: [],
   });
 }
