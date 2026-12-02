@@ -51,6 +51,12 @@ Windows and Linux).
       12-tester closed test for 14 days, then production
 - [ ] Android updates through Google Play (no in-app updater on Android)
 
+## M4: Account performance (proposed, ADR-0020)
+
+- [ ] Data: schema v5 (investment entries, `investments.json`), growth and per-year calculations
+- [ ] Account details: Track growth, investments list and popup, Performance card
+- [ ] Account list: growth badges, overall growth, Total / Per year switch (remembered)
+
 ## Done beyond the plan
 
 - Base currency and conversion with Frankfurter rates, own rates, Currencies page (R-S1, R-S5,
