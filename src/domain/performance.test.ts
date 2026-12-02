@@ -1,5 +1,11 @@
 import { makeEntry, makeInvestment } from '@/test/builders';
-import { accountPerformance, annualRate, type Performance } from './performance';
+import {
+  accountPerformance,
+  annualRate,
+  overallGrowth,
+  type Performance,
+  type ToBase,
+} from './performance';
 import type { InvestmentEntry } from './schema';
 
 const gold = { id: 'a', performance: { unit: 'g' } };
@@ -210,5 +216,115 @@ describe('accountPerformance', () => {
     );
     expect(p.growthPercent).toBe(-100);
     expect(p.perYear).toEqual({ status: 'unavailable' });
+  });
+});
+
+describe('overallGrowth', () => {
+  const inr: ToBase = {
+    base: 'INR',
+    toBase: (amount, currency) => (currency === 'INR' ? amount : null),
+  };
+  /** 1 USD = 80 INR before 2025, 85 INR after. */
+  const usdToInr: ToBase = {
+    base: 'INR',
+    toBase: (amount, currency, date) =>
+      currency === 'INR'
+        ? amount
+        : currency === 'USD'
+          ? Math.round(amount * (date < '2025-01-01' ? 80 : 85))
+          : null,
+  };
+  const account = (id: string, over: object = {}) => ({
+    id,
+    kind: 'asset' as const,
+    archived: false,
+    currency: 'INR',
+    performance: {},
+    ...over,
+  });
+
+  it('adds up tracked accounts that have a figure, leaving the others out', () => {
+    const accounts = [
+      account('a'),
+      account('b'),
+      account('untracked', { performance: undefined }),
+      account('archived', { archived: true }),
+      account('loan', { kind: 'liability' }),
+      account('no-balance'),
+    ];
+    const investments = ['a', 'b', 'untracked', 'archived', 'loan', 'no-balance'].map((id) =>
+      makeInvestment({ accountId: id, date: '2024-01-01', amountMinor: 1000 }),
+    );
+    investments.push(
+      makeInvestment({ accountId: 'a', date: '2025-06-01', type: 'sold', amountMinor: 200 }),
+    );
+    const balances = ['a', 'b', 'untracked', 'archived', 'loan'].map((id, i) =>
+      makeEntry({ accountId: id, date: '2026-01-01', amountMinor: i === 0 ? 1500 : 900 }),
+    );
+    const g = overallGrowth(accounts, balances, investments, inr, '2026-01-01');
+    expect(g).toMatchObject({ accounts: 2, growthMinor: 600, includesCurrencyChanges: false });
+    expect(g?.growthPercent).toBeCloseTo(30, 6);
+    expect(g?.perYear.status).toBe('ok');
+  });
+
+  it('converts payments at their own date’s rate and values at today’s, and says so', () => {
+    const g = overallGrowth(
+      [account('us', { currency: 'USD' })],
+      [makeEntry({ accountId: 'us', date: '2026-01-01', amountMinor: 100 })],
+      [makeInvestment({ accountId: 'us', date: '2024-06-01', amountMinor: 100 })],
+      usdToInr,
+      '2026-01-01',
+    );
+    // Paid 100 USD = 8,000 INR; worth 100 USD = 8,500 INR: the growth is all currency.
+    expect(g).toMatchObject({ accounts: 1, growthMinor: 500, includesCurrencyChanges: true });
+  });
+
+  it('leaves out accounts it can’t convert, and is null when nothing counts', () => {
+    const args = [
+      [account('eu', { currency: 'EUR' })],
+      [makeEntry({ accountId: 'eu', date: '2026-01-01', amountMinor: 100 })],
+      [makeInvestment({ accountId: 'eu', date: '2024-06-01', amountMinor: 100 })],
+    ] as const;
+    expect(overallGrowth(...args, usdToInr, '2026-01-01')).toBeNull();
+    expect(overallGrowth([], [], [], inr, '2026-01-01')).toBeNull();
+  });
+
+  it('waits a year for per year, and has none without payments or a rate', () => {
+    const recent = overallGrowth(
+      [account('a')],
+      [makeEntry({ accountId: 'a', date: '2026-01-01', amountMinor: 1100 })],
+      [makeInvestment({ accountId: 'a', date: '2025-06-01', amountMinor: 1000 })],
+      inr,
+      '2026-01-01',
+    );
+    expect(recent?.perYear).toEqual({ status: 'too-soon', from: '2026-06-01' });
+    const rewardsOnly = overallGrowth(
+      [account('a')],
+      [makeEntry({ accountId: 'a', date: '2026-01-01', amountMinor: 50 })],
+      [
+        makeInvestment({
+          accountId: 'a',
+          date: '2020-01-01',
+          type: 'reward',
+          amountMinor: undefined,
+          quantity: '1',
+        }),
+      ],
+      inr,
+      '2026-01-01',
+    );
+    expect(rewardsOnly).toMatchObject({
+      growthMinor: 50,
+      growthPercent: null,
+      perYear: { status: 'unavailable' },
+    });
+    const lostAll = overallGrowth(
+      [account('a')],
+      [makeEntry({ accountId: 'a', date: '2026-01-01', amountMinor: 0 })],
+      [makeInvestment({ accountId: 'a', date: '2024-01-01', amountMinor: 1000 })],
+      inr,
+      '2026-01-01',
+    );
+    expect(lostAll?.perYear).toEqual({ status: 'unavailable' });
   });
 });

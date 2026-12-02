@@ -208,6 +208,8 @@ All in [`src/domain/`](../src/domain/):
   (`sold`, `paid-out`) − money paid (`invested`); growth % = growth ÷ paid; per year = the
   money-weighted yearly rate (XIRR), once the first entry is a year old. No figure when there's no
   balance, or when the latest balance is older than the latest `invested` or `sold` entry.
+- **Overall growth** (`overallGrowth()`): the same across tracked asset accounts in view, in the
+  base currency: payments and sales at their month's rate, values at today's rate (ADR-0018).
 - **Balance-source order:** grouped by source alphabetically (no source last), then by name
   (`orderByBalanceSource()`). Used for previous/next on the details page.
 

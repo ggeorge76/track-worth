@@ -15,7 +15,11 @@ export interface ListOptions {
   groupByTag: boolean;
   /** Also list archived accounts (they never count towards net worth). */
   showArchived: boolean;
+  /** How growth is shown on the list and the net-worth card (ADR-0020): in total or per year. */
+  growth: GrowthMode;
 }
+
+export type GrowthMode = 'total' | 'per-year';
 
 export const DEFAULT_LIST_OPTIONS: ListOptions = {
   sort: { key: 'name', direction: 'asc' },
@@ -23,6 +27,7 @@ export const DEFAULT_LIST_OPTIONS: ListOptions = {
   liquidity: [],
   groupByTag: false,
   showArchived: false,
+  growth: 'total',
 };
 
 /** Natural first direction for each sort: A→Z, and most liquid first. */

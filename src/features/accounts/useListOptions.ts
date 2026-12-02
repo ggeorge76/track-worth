@@ -18,6 +18,8 @@ const storedSchema = z.object({
   liquidity: z.array(z.int().min(1).max(5)),
   groupByTag: z.boolean(),
   showArchived: z.boolean(),
+  // Added later: options saved before it existed are kept, with the default.
+  growth: z.enum(['total', 'per-year']).catch('total'),
 });
 
 function storage(): Storage | null {

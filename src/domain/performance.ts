@@ -220,3 +220,88 @@ function perYearOf(
   const rate = annualRate(flows);
   return rate === null ? { status: 'unavailable' } : { status: 'ok', percent: rate * 100 };
 }
+
+/** Converts an amount into the base currency on a date (domain/fx.ts `Converter`). */
+export interface ToBase {
+  base: string;
+  toBase(amountMinor: number, currency: string, date: string): number | null;
+}
+
+export interface OverallGrowth {
+  /** Tracked accounts that have a growth figure and could be converted. */
+  accounts: number;
+  growthMinor: number;
+  /** growth ÷ paid × 100; null when nothing was paid. */
+  growthPercent: number | null;
+  perYear: PerYear;
+  /** Some accounts aren't in the base currency, so currency moves are part of the figure. */
+  includesCurrencyChanges: boolean;
+}
+
+/**
+ * Growth across several accounts (R-G7), in the base currency: each payment and sale at its own
+ * month's rate, each value at the rate on `asOf` (ADR-0018). Only tracked asset accounts that have
+ * a growth figure count; archived ones and those whose currency can't be converted are left out.
+ * Null when none count.
+ */
+export function overallGrowth(
+  accounts: readonly Pick<Account, 'id' | 'kind' | 'archived' | 'currency' | 'performance'>[],
+  balances: readonly BalanceEntry[],
+  investments: readonly InvestmentEntry[],
+  fx: ToBase,
+  asOf: string,
+): OverallGrowth | null {
+  const flows: CashFlow[] = [];
+  let paidMinor = 0;
+  let gotBackMinor = 0;
+  let valueMinor = 0;
+  let counted = 0;
+  let foreign = false;
+  for (const account of accounts) {
+    if (account.kind !== 'asset' || account.archived || !account.performance) continue;
+    const p = accountPerformance(account, balances, investments, asOf);
+    if (p.status !== 'ok') continue;
+    const own = investments
+      .filter((e) => e.accountId === account.id && e.date <= asOf)
+      .map((e) => ({ date: e.date, amountMinor: cashFlowOf(e) }))
+      .filter((f) => f.amountMinor !== 0);
+    const converted = own.map((f) => ({
+      date: f.date,
+      amountMinor: fx.toBase(f.amountMinor, account.currency, f.date),
+    }));
+    const value = fx.toBase(p.valueMinor, account.currency, asOf);
+    if (value === null || converted.some((f) => f.amountMinor === null)) continue;
+    for (const f of converted as CashFlow[]) {
+      flows.push(f);
+      if (f.amountMinor < 0) paidMinor -= f.amountMinor;
+      else gotBackMinor += f.amountMinor;
+    }
+    flows.push({ date: p.valueDate, amountMinor: value });
+    valueMinor += value;
+    counted += 1;
+    if (account.currency !== fx.base) foreign = true;
+  }
+  if (counted === 0) return null;
+
+  const growthMinor = valueMinor + gotBackMinor - paidMinor;
+  flows.sort(byDate);
+  const first = flows[0];
+  let perYear: PerYear = { status: 'unavailable' };
+  if (first && paidMinor > 0) {
+    const from = addYears(first.date, PER_YEAR_MIN_YEARS);
+    const rate = asOf < from ? null : annualRate(flows);
+    perYear =
+      asOf < from
+        ? { status: 'too-soon', from }
+        : rate === null
+          ? { status: 'unavailable' }
+          : { status: 'ok', percent: rate * 100 };
+  }
+  return {
+    accounts: counted,
+    growthMinor,
+    growthPercent: paidMinor > 0 ? (growthMinor / paidMinor) * 100 : null,
+    perYear,
+    includesCurrencyChanges: foreign,
+  };
+}
