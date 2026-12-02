@@ -119,12 +119,9 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 4. **Later, if wanted:** a price per unit to fill in the balance ("today's gold price × grams"),
    deposit details (rate, maturity date), growth in Insights by tag, loans, an entries CSV export.
 
-## Open questions for the owner
+## Decided with the owner (2026-12-02)
 
-1. **Minimum time for per-year growth:** 1 year (proposed), or shorter, e.g. 6 months?
-2. **Growth % base:** proposed growth ÷ everything paid. With large partial sales this understates
-   the %. Fine as a first version?
-3. **Overall growth placement:** a line on the net-worth card (proposed), or a separate summary row
-   above the list?
-4. **Archived accounts:** leave them out of overall growth (proposed, like totals), even though a
-   closed holding had real growth?
+1. Per-year growth appears once the first entry is **1 year** old.
+2. Growth % = growth ÷ everything paid (may understate the % after large partial sales; fine for now).
+3. Overall growth is a line on the **net-worth card**.
+4. **Archived** accounts are left out of overall growth, like totals.
