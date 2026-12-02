@@ -1,6 +1,12 @@
-import { dataFileSchema, SCHEMA_VERSION, type BalanceEntry, type DataFile } from '../schema';
-import type { AccountsFile, BalanceFile, SettingsFile } from './files';
-import { ACCOUNTS_FILE, SETTINGS_FILE } from './files';
+import {
+  dataFileSchema,
+  SCHEMA_VERSION,
+  type BalanceEntry,
+  type DataFile,
+  type InvestmentEntry,
+} from '../schema';
+import type { AccountsFile, BalanceFile, InvestmentsFile, SettingsFile } from './files';
+import { ACCOUNTS_FILE, INVESTMENTS_FILE, SETTINGS_FILE } from './files';
 import { assertValidPeriods, ensureCovered, type Period } from './periods';
 
 /** The data as a set of stored files (ADR-0014). Keys of `balances` are paths like `balances/2025.json`. */
@@ -8,9 +14,15 @@ export interface Layout {
   settings: SettingsFile;
   accounts: AccountsFile;
   balances: Record<string, BalanceFile>;
+  /**
+   * investments.json (ADR-0020). Null while there are no entries and the file doesn't exist; once
+   * it exists it stays (written empty if every entry is deleted). Optional for layouts saved on
+   * the device by an older version.
+   */
+  investments?: InvestmentsFile | null;
 }
 
-const byDateThenId = (a: BalanceEntry, b: BalanceEntry) =>
+const byDateThenId = (a: BalanceEntry | InvestmentEntry, b: BalanceEntry | InvestmentEntry) =>
   a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
 /**
@@ -46,6 +58,14 @@ export function splitDataset(data: DataFile, periods: readonly Period[]): Layout
     },
     accounts: { schemaVersion: SCHEMA_VERSION, updatedAt: data.updatedAt, accounts: data.accounts },
     balances,
+    investments:
+      data.investments.length > 0
+        ? {
+            schemaVersion: SCHEMA_VERSION,
+            updatedAt: data.updatedAt,
+            investments: [...data.investments].sort(byDateThenId),
+          }
+        : null,
   };
 }
 
@@ -58,13 +78,15 @@ export class MissingBalanceFileError extends Error {
 
 /**
  * Put stored files back together. A file only owns entries dated within the period recorded in
- * settings.json, and entries whose account isn't (yet) in accounts.json are ignored: both can
- * appear briefly if a save was interrupted, and the next save tidies them up.
+ * settings.json, and entries (balances or investments) whose account isn't (yet) in
+ * accounts.json are ignored: both can appear briefly if a save was interrupted, and the next save
+ * tidies them up. No investments file means no investment entries.
  */
 export function assembleDataset(
   settings: SettingsFile,
   accounts: AccountsFile,
   balanceFiles: Readonly<Record<string, BalanceFile | undefined>>,
+  investmentsFile: InvestmentsFile | null = null,
 ): DataFile {
   assertValidPeriods(settings.balanceFiles);
   const accountIds = new Set(accounts.accounts.map((a) => a.id));
@@ -78,7 +100,10 @@ export function assembleDataset(
       }
     }
   }
-  const updatedAt = Object.values(balanceFiles).reduce(
+  const investments = (investmentsFile?.investments ?? []).filter((e) =>
+    accountIds.has(e.accountId),
+  );
+  const updatedAt = [...Object.values(balanceFiles), investmentsFile].reduce(
     (latest, f) => (f && f.updatedAt > latest ? f.updatedAt : latest),
     settings.updatedAt > accounts.updatedAt ? settings.updatedAt : accounts.updatedAt,
   );
@@ -90,6 +115,7 @@ export function assembleDataset(
     accounts: accounts.accounts,
     balances,
     netWorthHistory: settings.netWorthHistory,
+    investments,
   });
 }
 
@@ -99,13 +125,18 @@ export function contentKey(file: { updatedAt: string }): string {
 }
 
 export type WriteStep =
-  | { kind: 'write'; path: string; content: SettingsFile | AccountsFile | BalanceFile }
+  | {
+      kind: 'write';
+      path: string;
+      content: SettingsFile | AccountsFile | BalanceFile | InvestmentsFile;
+    }
   | { kind: 'trash'; path: string };
 
 /**
  * Which files to write, and in what order (ADR-0014), so an interrupted save never shows broken
  * or missing data:
- * 1. balance files that are new, changed, or receive entries from another file;
+ * 1. balance files that are new, changed, or receive entries from another file, and
+ *    investments.json (entries of an account not yet in accounts.json are ignored on load);
  * 2. accounts.json;
  * 3. settings.json (from here on, the new periods decide which file owns which entry);
  * 4. balance files that gave entries away to another file (their old copies are ignored once
@@ -140,6 +171,18 @@ export function planWrites(before: Layout | null, after: Layout): WriteStep[] {
       .map((path) => ({ kind: 'write', path, content: after.balances[path] as BalanceFile }));
 
   const steps: WriteStep[] = [...balanceSteps((path) => !givers.has(path))];
+  // Once investments.json exists it is kept, written empty if every entry was deleted.
+  const investmentsBefore = before?.investments ?? null;
+  const investmentsAfter =
+    after.investments ??
+    (investmentsBefore && {
+      ...investmentsBefore,
+      updatedAt: after.accounts.updatedAt,
+      investments: [],
+    });
+  if (investmentsAfter && changed(investmentsBefore ?? undefined, investmentsAfter)) {
+    steps.push({ kind: 'write', path: INVESTMENTS_FILE, content: investmentsAfter });
+  }
   if (changed(before?.accounts, after.accounts)) {
     steps.push({ kind: 'write', path: ACCOUNTS_FILE, content: after.accounts });
   }

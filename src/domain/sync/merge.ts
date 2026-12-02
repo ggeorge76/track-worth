@@ -1,4 +1,10 @@
-import { dataFileSchema, type Account, type BalanceEntry, type DataFile } from '../schema';
+import {
+  dataFileSchema,
+  type Account,
+  type BalanceEntry,
+  type DataFile,
+  type InvestmentEntry,
+} from '../schema';
 
 /**
  * Three-way merge for offline sync (ADR-0015): `base` is what this device last synced with Drive,
@@ -6,6 +12,7 @@ import { dataFileSchema, type Account, type BalanceEntry, type DataFile } from '
  *
  * - Balances merge automatically per entry; when both sides changed the same entry, or both
  *   added one for the same account and date, the later `recordedAt` wins.
+ * - Investment entries (ADR-0020) merge the same way, per entry (several per day are fine).
  * - Accounts are decided per account: changed on one side → that side; changed differently on
  *   both → a question (keep this device's or Drive's), never a field-by-field merge.
  * - Settings (with base currency and earlier net-worth history) are decided as a whole, the
@@ -50,22 +57,33 @@ function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
   return new Map(items.map((item) => [item.id, item]));
 }
 
-const later = (a: BalanceEntry, b: BalanceEntry) => (b.recordedAt > a.recordedAt ? b : a);
+const later = <T extends { recordedAt: string }>(a: T, b: T) =>
+  b.recordedAt > a.recordedAt ? b : a;
 
-function mergeBalances(base: DataFile, local: DataFile, remote: DataFile): BalanceEntry[] {
-  const [b, l, r] = [byId(base.balances), byId(local.balances), byId(remote.balances)];
-  const merged: BalanceEntry[] = [];
+/** Per-entry three-way merge. Changed on one side and removed on the other: keep the change. */
+function mergeEntries<T extends { id: string; recordedAt: string }>(
+  base: readonly T[],
+  local: readonly T[],
+  remote: readonly T[],
+): T[] {
+  const [b, l, r] = [byId(base), byId(local), byId(remote)];
+  const merged: T[] = [];
   for (const id of new Set([...b.keys(), ...l.keys(), ...r.keys()])) {
     const { value, conflict } = pick(b.get(id), l.get(id), r.get(id));
     if (!conflict) {
       if (value) merged.push(value);
       continue;
     }
+    // A conflict means both sides changed it, so at least one side still has it.
     const [lv, rv] = [l.get(id), r.get(id)];
-    // Changed on one side and removed on the other: keep the change (never lose an edit).
-    if (lv && rv) merged.push(later(lv, rv));
-    else if (lv ?? rv) merged.push((lv ?? rv) as BalanceEntry);
+    merged.push(lv && rv ? later(lv, rv) : ((lv ?? rv) as T));
   }
+  return merged;
+}
+
+function mergeBalances(base: DataFile, local: DataFile, remote: DataFile): BalanceEntry[] {
+  const merged = mergeEntries(base.balances, local.balances, remote.balances);
+  const l = byId(local.balances);
   // One entry per account per day: if both sides added one, the later-recorded wins (local on a tie).
   const localIds = new Set(l.keys());
   const perDay = new Map<string, BalanceEntry>();
@@ -127,6 +145,11 @@ export function threeWayMerge(
 
   const accountIds = new Set(accounts.map((a) => a.id));
   const balances = mergeBalances(base, local, remote).filter((e) => accountIds.has(e.accountId));
+  const investments: InvestmentEntry[] = mergeEntries(
+    base.investments,
+    local.investments,
+    remote.investments,
+  ).filter((e) => accountIds.has(e.accountId));
 
   const data = dataFileSchema.parse({
     schemaVersion: remote.schemaVersion,
@@ -136,6 +159,7 @@ export function threeWayMerge(
     accounts,
     balances,
     netWorthHistory: settings.netWorthHistory,
+    investments,
   });
   return { data, questions };
 }

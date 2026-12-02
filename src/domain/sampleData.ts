@@ -203,6 +203,7 @@ export function sampleDataFile(today: string, current: DataFile): DataFile {
     accounts,
     balances,
     netWorthHistory: [],
+    investments: [],
   });
 }
 

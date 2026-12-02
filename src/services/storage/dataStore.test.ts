@@ -1,6 +1,7 @@
 import v1Fixture from '@/domain/__fixtures__/data-file-v1.json';
 import { createAccount } from '@/domain/accounts';
 import { upsertBalance } from '@/domain/balances';
+import { addInvestment, deleteInvestment } from '@/domain/investments';
 import type { DataFile } from '@/domain/schema';
 import { updateSettings } from '@/domain/settingsOps';
 import { createMemoryCache } from '@/services/cache/fileCache';
@@ -246,5 +247,56 @@ describe('saving', () => {
     await store.save(reloaded.snapshot, next);
     expect(writes(drive.log)).toEqual(['update 2027.json', 'update settings.json']);
     expect(ids((await store.load()).data)).toContain(next.balances.at(-1)?.id);
+  });
+});
+
+describe('investment entries (ADR-0020)', () => {
+  async function loaded() {
+    const env = setup();
+    env.drive.seed('TrackWorth/trackworth-data.json', v2File);
+    const result = await env.store.load();
+    env.drive.clearLog();
+    return { ...env, ...result };
+  }
+  const writes = (log: string[]) => log.filter((l) => /^(create|update|trash|mkdir)/.test(l));
+  const invest = (data: DataFile) =>
+    addInvestment(
+      data,
+      { accountId: 'a', date: '2015-04-01', type: 'invested', amountMinor: 500 },
+      opts(),
+    );
+
+  it('has no investments.json until the first entry, then creates only that file', async () => {
+    const { drive, store, data, snapshot } = await loaded();
+    expect(data.investments).toEqual([]);
+    expect(drive.at('TrackWorth/investments.json')).toBeUndefined();
+    await store.save(snapshot, invest(data));
+    expect(writes(drive.log)).toEqual(['create investments.json']);
+  });
+
+  it('loads the entries back, on this device and on another one', async () => {
+    const { drive, store, data, snapshot } = await loaded();
+    const next = invest(data);
+    await store.save(snapshot, next);
+    expect((await store.load()).data.investments).toEqual(next.investments);
+    const other = createDataStore({
+      drive: drive.api,
+      cache: createMemoryCache(),
+      today: () => '2026-11-22',
+      now: () => NOW,
+    });
+    expect((await other.load()).data.investments).toEqual(next.investments);
+  });
+
+  it('keeps the file, written empty, when the last entry is deleted', async () => {
+    const { drive, store, data, snapshot } = await loaded();
+    const next = invest(data);
+    const saved = await store.save(snapshot, next);
+    drive.clearLog();
+    const entry = next.investments[0];
+    if (!entry) throw new Error('expected an entry');
+    await store.save(saved, deleteInvestment(next, entry.id));
+    expect(writes(drive.log)).toEqual(['update investments.json']);
+    expect((await store.load()).data.investments).toEqual([]);
   });
 });

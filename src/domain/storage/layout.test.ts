@@ -1,9 +1,10 @@
-import { makeAccount, makeEntry, makeFile } from '@/test/builders';
+import { makeAccount, makeEntry, makeFile, makeInvestment } from '@/test/builders';
 import { upsertBalance } from '../balances';
 import { createAccount } from '../accounts';
 import {
   accountsFileSchema,
   balanceFileSchema,
+  investmentsFileSchema,
   parseStoredFile,
   settingsFileSchema,
   type BalanceFile,
@@ -33,7 +34,7 @@ const data = makeFile({
 });
 
 const assemble = (layout: Layout) =>
-  assembleDataset(layout.settings, layout.accounts, layout.balances);
+  assembleDataset(layout.settings, layout.accounts, layout.balances, layout.investments);
 const steps = (before: Layout | null, after: Layout) =>
   planWrites(before, after).map((s) => `${s.kind} ${s.path}`);
 
@@ -249,6 +250,96 @@ describe('earlier net-worth history (ADR-0017)', () => {
     );
     expect(settings).toEqual(layout.settings);
     expect(assembleDataset(settings, accounts, balances)).toEqual(assemble(layout));
+  });
+});
+
+describe('investments.json (ADR-0020)', () => {
+  const withEntries = {
+    ...data,
+    investments: [
+      makeInvestment({ id: 'i2', accountId: 'b', date: '2026-02-01' }),
+      makeInvestment({ id: 'i1', accountId: 'a', date: '2015-06-01' }),
+    ],
+  };
+
+  it('is only created once there are entries, and old entries don’t add year files', () => {
+    expect(splitDataset(data, []).investments).toBeNull();
+    const layout = splitDataset(withEntries, []);
+    expect(layout.investments?.investments.map((e) => e.id)).toEqual(['i1', 'i2']);
+    expect(Object.keys(layout.balances)).toEqual(Object.keys(splitDataset(data, []).balances));
+    // Stored oldest first; otherwise the same data.
+    expect(assemble(layout)).toEqual({
+      ...withEntries,
+      investments: [...withEntries.investments].reverse(),
+    });
+  });
+
+  it('is written with the balances, before accounts.json, and only when entries change', () => {
+    const before = splitDataset(data, []);
+    const after = splitDataset(withEntries, before.settings.balanceFiles);
+    expect(steps(before, after)).toEqual(['write investments.json']);
+    expect(steps(after, splitDataset(withEntries, after.settings.balanceFiles))).toEqual([]);
+    const newAccount = splitDataset(
+      {
+        ...withEntries,
+        accounts: [...withEntries.accounts, makeAccount({ id: 'c', name: 'C' })],
+        investments: [...withEntries.investments, makeInvestment({ id: 'i3', accountId: 'c' })],
+      },
+      after.settings.balanceFiles,
+    );
+    expect(steps(after, newAccount)).toEqual(['write investments.json', 'write accounts.json']);
+  });
+
+  it('is kept, written empty, when every entry is deleted', () => {
+    const before = splitDataset(withEntries, []);
+    const after = splitDataset(data, before.settings.balanceFiles);
+    const plan = planWrites(before, after);
+    expect(plan.map((step) => `${step.kind} ${step.path}`)).toEqual(['write investments.json']);
+    const [write] = plan;
+    expect(
+      write?.kind === 'write' && 'investments' in write.content && write.content.investments,
+    ).toEqual([]);
+  });
+
+  it('counts the investments file when working out when the data last changed', () => {
+    const layout = splitDataset(withEntries, []);
+    const file = layout.investments;
+    if (!file) throw new Error('expected investments.json');
+    const newer = { ...file, updatedAt: '2030-01-01T00:00:00.000Z' };
+    expect(
+      assembleDataset(layout.settings, layout.accounts, layout.balances, newer).updatedAt,
+    ).toBe('2030-01-01T00:00:00.000Z');
+  });
+
+  it('ignores entries whose account isn’t in accounts.json (an interrupted save)', () => {
+    const layout = splitDataset(withEntries, []);
+    const file = layout.investments;
+    if (!file) throw new Error('expected investments.json');
+    const orphan = {
+      ...file,
+      investments: [...file.investments, makeInvestment({ accountId: 'gone' })],
+    };
+    expect(
+      assembleDataset(layout.settings, layout.accounts, layout.balances, orphan).investments,
+    ).toEqual(assemble(layout).investments);
+  });
+
+  it('reads v4 files as v5, and a layout saved by an older version as having no file', () => {
+    const layout = splitDataset(data, []);
+    const asV4 = (file: object) => ({
+      ...(JSON.parse(JSON.stringify(file)) as object),
+      schemaVersion: 4,
+    });
+    const settings = parseStoredFile(settingsFileSchema, asV4(layout.settings));
+    const accounts = parseStoredFile(accountsFileSchema, asV4(layout.accounts));
+    expect(settings).toEqual({ ok: true, value: layout.settings });
+    expect(accounts).toEqual({ ok: true, value: layout.accounts });
+    expect(parseStoredFile(investmentsFileSchema, { schemaVersion: 6 })).toMatchObject({
+      reason: 'newer-version',
+    });
+    const olderLayout: Layout = { ...layout };
+    delete olderLayout.investments;
+    expect(steps(olderLayout, layout)).toEqual([]);
   });
 });
 
