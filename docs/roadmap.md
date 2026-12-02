@@ -54,7 +54,7 @@ Windows and Linux).
 ## M4: Account performance (ADR-0020)
 
 - [x] Data: schema v5 (investment entries, `investments.json`), growth and per-year calculations
-- [ ] Account details: Track growth, investments list and popup, Performance card
+- [x] Account details: Track growth, investments list and popup, Performance card
 - [ ] Account list: growth badges, overall growth, Total / Per year switch (remembered)
 
 ## Done beyond the plan

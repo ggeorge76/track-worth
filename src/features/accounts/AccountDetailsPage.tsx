@@ -12,11 +12,13 @@ import {
   setArchived,
 } from '@/domain/accounts';
 import { accountHistory, deleteBalance, restoreBalance } from '@/domain/balances';
+import { accountInvestments, deleteInvestment, restoreInvestment } from '@/domain/investments';
+import { accountPerformance } from '@/domain/performance';
 import { formatIsoDate } from '@/domain/dates';
 import { LIQUIDITY_COLORS, LIQUIDITY_LABELS, type Liquidity } from '@/domain/liquidity';
 import { formatMoney } from '@/domain/money';
 import { describeDateAgo } from '@/domain/relativeDate';
-import type { Account, BalanceEntry, DataFile } from '@/domain/schema';
+import type { Account, BalanceEntry, DataFile, InvestmentEntry } from '@/domain/schema';
 import { balanceStats } from '@/domain/stats';
 import { BalanceHistory } from './details/BalanceHistory';
 import { BalanceChart } from './details/BalanceChart';
@@ -24,13 +26,25 @@ import { ChangeSummary, DeltaBadge } from './details/ChangeSummary';
 import { useExchangeRates } from '@/features/fx/useExchangeRates';
 import { DeleteAccountSheet } from './details/DeleteAccountSheet';
 import { EditAccountSheet, type EditableField } from './details/EditAccountSheet';
+import { GrowthSettingsSheet } from './details/GrowthSettingsSheet';
+import { InvestmentList } from './details/InvestmentList';
+import { InvestmentSheet } from './details/InvestmentSheet';
+import { INVESTMENT_LABELS } from './details/investmentText';
+import { PerformanceCard } from './details/PerformanceCard';
 import { UpdateBalanceSheet } from './details/UpdateBalanceSheet';
 
 type Popup =
   | { kind: 'none' }
   | { kind: 'edit'; field: EditableField }
   | { kind: 'balance'; entry?: BalanceEntry }
+  | { kind: 'investment'; entry?: InvestmentEntry }
+  | { kind: 'growth-settings' }
   | { kind: 'delete-account' };
+
+interface ToastState {
+  message: string;
+  action?: { label: string; run: () => void };
+}
 
 /** Always-visible edit affordance (no hover on touch devices). */
 function EditMark() {
@@ -128,7 +142,7 @@ function BaseValue({ value, base }: { value: number | null; base: string }) {
 export function AccountDetailsPage({ data, accountId }: { data: DataFile; accountId: string }) {
   const today = useToday();
   const [popup, setPopup] = useState<Popup>({ kind: 'none' });
-  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const save = useUpdateDataFile();
   const dismissToast = useCallback(() => {
     setToast(null);
@@ -217,10 +231,53 @@ export function AccountDetailsPage({ data, accountId }: { data: DataFile; accoun
     save.mutate((file) => deleteBalance(file, entry.id));
     setToast({
       message: `Balance for ${formatIsoDate(entry.date)} deleted.`,
-      undo: () => {
-        save.mutate((file) => restoreBalance(file, entry));
+      action: {
+        label: 'Undo',
+        run: () => {
+          save.mutate((file) => restoreBalance(file, entry));
+        },
       },
     });
+  };
+  // Growth (ADR-0020) is for assets; a tracked account changed to a liability just hides it.
+  const tracksGrowth = account.kind === 'asset' && account.performance !== undefined;
+  const investments = accountInvestments(data.investments, account.id);
+  const performance = accountPerformance(account, data.balances, data.investments, today);
+  const deleteInvestmentEntry = (entry: InvestmentEntry) => {
+    save.mutate((file) => deleteInvestment(file, entry.id));
+    setToast({
+      message: `${INVESTMENT_LABELS[entry.type]} entry from ${formatIsoDate(entry.date)} deleted.`,
+      action: {
+        label: 'Undo',
+        run: () => {
+          save.mutate((file) => restoreInvestment(file, entry));
+        },
+      },
+    });
+  };
+  /** A purchase or sale today changes what the holding is worth: offer to update the balance. */
+  const afterInvestmentSaved = ({
+    type,
+    date,
+  }: {
+    type: InvestmentEntry['type'];
+    date: string;
+  }) => {
+    const movesValue = type === 'invested' || type === 'sold';
+    const hasTodaysBalance = history.some((e) => e.date === today);
+    setToast(
+      movesValue && date === today && !hasTodaysBalance
+        ? {
+            message: 'Saved. Update today’s balance to include it?',
+            action: {
+              label: 'Update balance',
+              run: () => {
+                setPopup({ kind: 'balance' });
+              },
+            },
+          }
+        : { message: 'Investment saved.' },
+    );
   };
   const edit = (field: EditableField) => () => {
     setPopup({ kind: 'edit', field });
@@ -306,6 +363,30 @@ export function AccountDetailsPage({ data, accountId }: { data: DataFile; accoun
         )}
       </section>
 
+      {tracksGrowth && (
+        <>
+          <PerformanceCard
+            performance={performance}
+            currency={account.currency}
+            unit={account.performance?.unit}
+            onSettings={() => {
+              setPopup({ kind: 'growth-settings' });
+            }}
+          />
+          <InvestmentList
+            entries={investments}
+            currency={account.currency}
+            unit={account.performance?.unit}
+            onAdd={() => {
+              setPopup({ kind: 'investment' });
+            }}
+            onEdit={(entry) => {
+              setPopup({ kind: 'investment', entry });
+            }}
+          />
+        </>
+      )}
+
       <ChangeSummary
         sincePrevious={stats.sincePrevious}
         sincePreviousMonth={stats.sincePreviousMonth}
@@ -385,6 +466,17 @@ export function AccountDetailsPage({ data, accountId }: { data: DataFile; accoun
           Manage account
         </h2>
         <div className="mt-3 flex flex-wrap gap-2">
+          {account.kind === 'asset' && !tracksGrowth && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopup({ kind: 'growth-settings' });
+              }}
+              className="rounded-xl border border-line-strong bg-surface px-4 py-2 text-sm text-ink-soft hover:border-line-strong"
+            >
+              Track growth…
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -429,6 +521,19 @@ export function AccountDetailsPage({ data, accountId }: { data: DataFile; accoun
           onClose={close}
         />
       )}
+      {popup.kind === 'investment' && (
+        <InvestmentSheet
+          account={account}
+          today={today}
+          initial={popup.entry}
+          onSaved={afterInvestmentSaved}
+          onDelete={deleteInvestmentEntry}
+          onClose={close}
+        />
+      )}
+      {popup.kind === 'growth-settings' && (
+        <GrowthSettingsSheet account={account} onClose={close} />
+      )}
       {popup.kind === 'delete-account' && (
         <DeleteAccountSheet
           account={account}
@@ -448,7 +553,7 @@ export function AccountDetailsPage({ data, accountId }: { data: DataFile; accoun
       {toast && (
         <Toast
           message={toast.message}
-          {...(toast.undo ? { actionLabel: 'Undo', onAction: toast.undo } : {})}
+          {...(toast.action ? { actionLabel: toast.action.label, onAction: toast.action.run } : {})}
           onDismiss={dismissToast}
         />
       )}
