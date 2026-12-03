@@ -6,7 +6,7 @@ the shapes: [`src/domain/schema.ts`](../src/domain/schema.ts) (the data as the a
 are in [ADR-0006](adr/0006-data-file-schema-and-migrations.md); how data is split across files is in
 [ADR-0014](adr/0014-split-data-into-financial-year-files.md).
 
-**Current schema version:** `5`
+**Current schema version:** `6`
 
 ## Stored files
 
@@ -27,7 +27,7 @@ newer app version is refused, never overwritten.
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "updatedAt": "2026-11-23T09:30:00.000Z",
   "baseCurrency": "INR",
   "settings": { "financialYearStartMonth": 4, "customTags": ["🪙 Gold"] },
@@ -50,7 +50,7 @@ It is usually empty.
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "updatedAt": "2026-11-23T09:30:00.000Z",
   "accounts": [
     {
@@ -72,7 +72,7 @@ It is usually empty.
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "updatedAt": "2026-11-23T09:30:00.000Z",
   "from": "2026-04-01",
   "to": "2027-03-31",
@@ -95,7 +95,7 @@ by date.
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "updatedAt": "2026-12-02T09:30:00.000Z",
   "investments": [
     {
@@ -172,12 +172,13 @@ Saving a balance for a date that already has an entry **updates** that entry.
 | `accountId`   | string                                         | Must reference an existing `Account.id`.                                                             |
 | `date`        | `YYYY-MM-DD`                                   | Several per account per day are fine.                                                                |
 | `type`        | `invested` \| `sold` \| `paid-out` \| `reward` | Paid in; sold or redeemed; paid out to the user (e.g. interest to the bank); units added at no cost. |
-| `amountMinor` | integer > 0, optional                          | Minor units in the account's currency. Required except for `reward`, which has none.                 |
-| `quantity`    | decimal string, optional                       | E.g. `"0.15"`: up to 9 digits and 6 decimals, > 0. Required for `reward`.                            |
+| `amountMinor` | integer > 0, optional                          | Minor units in the account's currency. For `reward` it's the reward's value, never counted as paid.  |
+| `quantity`    | decimal string, optional                       | E.g. `"0.15"`: up to 9 digits and 6 decimals, > 0.                                                   |
 | `note`        | string ≤ 500, optional                         |                                                                                                      |
 | `recordedAt`  | ISO-8601 UTC                                   | When the entry was created or last changed.                                                          |
 
-Amounts and quantities are positive; `type` says which way they went. Quantities are strings so
+An entry needs an amount, a quantity, or both, never neither (ADR-0022). Amounts and quantities
+are positive; `type` says which way they went. Quantities are strings so
 the JSON is exact and readable; `src/domain/quantity.ts` adds them in millionths.
 
 ### HistoryPoint (earlier net-worth history, ADR-0017)
@@ -222,3 +223,4 @@ All in [`src/domain/`](../src/domain/):
 | 3       | Same fields; stored split across `settings.json`, `accounts.json` and one `balances/<year>.json` per financial year (ADR-0014). The old single file is upgraded on first load, verified, then moved to Drive's trash. Migration: `src/services/storage/dataStore.ts` (`migrate`).                                                                                                                                              |
 | 4       | Added `netWorthHistory` (in `settings.json`; ADR-0017). v3 data loads with an empty list; v3 stored files are read and rewritten as v4 when they next change. Migration: `src/domain/schema.ts` (step 3) and `src/domain/storage/files.ts` (`fromOlder`).                                                                                                                                                                      |
 | 5       | Added investment entries (`investments`, stored in `investments.json`) and an optional `performance` on accounts (ADR-0020). v4 data loads with no entries; v4 stored files are read and rewritten as v5 when they next change; data kept on the device by an older version is upgraded when read. Migration: `src/domain/schema.ts` (step 4), `src/domain/storage/files.ts` (`fromOlder`), `src/services/cache/workspace.ts`. |
+| 6       | An investment entry may leave out its amount or its quantity (not both), for every kind; a `reward` may have an amount, its value (ADR-0022). Every v5 file is valid v6 data; v5 stored files are rewritten as v6 when they next change. Migration: `src/domain/schema.ts` (step 5), `src/domain/storage/files.ts` (`fromOlder`).                                                                                              |

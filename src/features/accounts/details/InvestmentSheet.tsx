@@ -4,7 +4,7 @@ import { Sheet } from '@/components/Sheet';
 import { formatIsoDate } from '@/domain/dates';
 import { addInvestment, updateInvestment, type InvestmentInput } from '@/domain/investments';
 import { formatAmountInput, parseMoneyInput } from '@/domain/money';
-import { parseQuantityInput } from '@/domain/quantity';
+import { parseQuantityInput, quantityToMicros } from '@/domain/quantity';
 import type { Account, InvestmentEntry, InvestmentType } from '@/domain/schema';
 import { useUpdateDataFile } from '@/features/data/useDataFile';
 import { Field, inputClass } from '../formParts';
@@ -18,8 +18,9 @@ import {
 const KINDS: readonly InvestmentType[] = ['invested', 'sold', 'paid-out', 'reward'];
 
 /**
- * Add or edit an investment entry (R-G2): kind, date, amount (not for rewards), quantity (when the
- * account has a unit; required for rewards) and a note. Mounted only while open.
+ * Add or edit an investment entry (R-G2): kind, date, amount, quantity (when the account has a
+ * unit) and a note. The amount or the quantity may be left empty, but not both (ADR-0022).
+ * Mounted only while open.
  */
 export function InvestmentSheet({
   account,
@@ -53,36 +54,35 @@ export function InvestmentSheet({
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  const isReward = type === 'reward';
   const showQuantity = unit !== undefined;
-  // A reward is recorded as a quantity, so it's offered only with a unit (or when editing one).
-  const kinds = KINDS.filter((k) => k !== 'reward' || showQuantity || initial?.type === 'reward');
 
   /** The entry to save, or a plain-language reason it can't be saved yet. */
   const check = (): { ok: true; input: InvestmentInput } | { ok: false; error: string } => {
     if (!date || date > today) return { ok: false, error: 'Pick a date that isn’t in the future.' };
+    // Amount and quantity may each be left empty (or 0), but not both (ADR-0022).
     let amountMinor: number | undefined;
-    if (!isReward) {
-      if (amount.trim().startsWith('-'))
-        return { ok: false, error: 'Type the amount without a minus sign.' };
-      const parsed = parseMoneyInput(amount.trim(), account.currency);
-      if (parsed === null || parsed <= 0)
-        return { ok: false, error: 'Enter an amount more than 0, like 1,234.50.' };
-      amountMinor = parsed;
+    const amountText = amount.trim();
+    if (amountText.startsWith('-'))
+      return { ok: false, error: 'Type the amount without a minus sign.' };
+    if (amountText !== '') {
+      const parsed = parseMoneyInput(amountText, account.currency);
+      if (parsed === null) return { ok: false, error: 'Enter an amount like 1,234.50.' };
+      if (parsed > 0) amountMinor = parsed;
     }
     let stored: string | undefined;
-    if (showQuantity && quantity.trim() !== '') {
-      const parsed = parseQuantityInput(quantity);
+    const quantityText = quantity.trim().replace(',', '.');
+    if (showQuantity && quantityText !== '' && quantityToMicros(quantityText) !== 0) {
+      const parsed = parseQuantityInput(quantityText);
       if (parsed === null)
-        return { ok: false, error: 'Enter a quantity more than 0, like 0.15 (up to 6 decimals).' };
+        return { ok: false, error: 'Enter a quantity like 0.15 (up to 6 decimals).' };
       stored = parsed;
     }
-    if (isReward && stored === undefined) {
+    if (amountMinor === undefined && stored === undefined) {
       return {
         ok: false,
         error: showQuantity
-          ? `Enter how much was added, in ${unit}.`
-          : 'A reward is recorded as a quantity. Set a unit in the growth settings first.',
+          ? `Enter an amount, a quantity in ${unit}, or both.`
+          : 'Enter an amount.',
       };
     }
     return {
@@ -128,7 +128,7 @@ export function InvestmentSheet({
           <Segmented
             label="Kind"
             value={type}
-            options={kinds.map((k) => ({
+            options={KINDS.map((k) => ({
               value: k,
               label: INVESTMENT_SHORT_LABELS[k],
               ariaLabel: INVESTMENT_LABELS[k],
@@ -151,26 +151,21 @@ export function InvestmentSheet({
           />
         </Field>
 
-        {!isReward && (
-          <Field label={`${AMOUNT_LABELS[type]} (${account.currency})`} htmlFor={ids.amount}>
-            <input
-              id={ids.amount}
-              className={inputClass}
-              inputMode="decimal"
-              autoComplete="off"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-              }}
-            />
-          </Field>
-        )}
+        <Field label={`${AMOUNT_LABELS[type]} (${account.currency})`} htmlFor={ids.amount}>
+          <input
+            id={ids.amount}
+            className={inputClass}
+            inputMode="decimal"
+            autoComplete="off"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+            }}
+          />
+        </Field>
 
         {showQuantity && (
-          <Field
-            label={isReward ? `Quantity added (${unit})` : `Quantity (${unit}, optional)`}
-            htmlFor={ids.quantity}
-          >
+          <Field label={`Quantity (${unit})`} htmlFor={ids.quantity}>
             <input
               id={ids.quantity}
               className={inputClass}
@@ -181,6 +176,7 @@ export function InvestmentSheet({
                 setQuantity(e.target.value);
               }}
             />
+            <p className="text-sm text-ink-muted">Fill in the amount, the quantity, or both.</p>
           </Field>
         )}
 

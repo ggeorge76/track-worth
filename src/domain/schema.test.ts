@@ -1,5 +1,6 @@
 import v1Fixture from './__fixtures__/data-file-v1.json';
 import v4Fixture from './__fixtures__/data-file-v4.json';
+import v5Fixture from './__fixtures__/data-file-v5.json';
 import { createEmptyDataFile, parseDataFile, SCHEMA_VERSION } from './schema';
 import { makeAccount, makeEntry, makeFile, makeInvestment } from '@/test/builders';
 
@@ -102,6 +103,21 @@ describe('migration from v3', () => {
   });
 });
 
+describe('migration from v5 (ADR-0022)', () => {
+  it('loads a v5 file unchanged', () => {
+    const result = parseDataFile(v5Fixture);
+    if (!result.ok) throw new Error(`fixture failed to migrate: ${JSON.stringify(result)}`);
+    expect(result.migratedFrom).toBe(5);
+    expect({ ...result.data, schemaVersion: 5 }).toEqual(v5Fixture);
+  });
+
+  it('rejects a v5 file that is itself invalid', () => {
+    const [first] = v5Fixture.investments;
+    const bad = { ...v5Fixture, investments: [{ ...first, quantity: undefined }] };
+    expect(parseDataFile(bad)).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+});
+
 describe('migration from v4 (ADR-0020)', () => {
   it('loads a v4 file unchanged, with no investment entries and no tracked accounts', () => {
     const result = parseDataFile(v4Fixture);
@@ -139,13 +155,19 @@ describe('investment entries (ADR-0020)', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('needs an amount except for rewards, and a quantity for rewards', () => {
+  it('needs an amount, a quantity, or both, for every kind (ADR-0022)', () => {
+    const accepts = (entry: object) => {
+      expect(file([entry]).ok).toBe(true);
+    };
     const rejects = (entry: object) => {
       expect(file([entry]).ok).toBe(false);
     };
-    rejects(makeInvestment({ type: 'invested', amountMinor: undefined }));
-    rejects(makeInvestment({ type: 'reward', amountMinor: undefined }));
-    rejects(makeInvestment({ type: 'reward', amountMinor: 5, quantity: '1' }));
+    for (const type of ['invested', 'sold', 'paid-out', 'reward'] as const) {
+      accepts(makeInvestment({ type, amountMinor: 500 }));
+      accepts(makeInvestment({ type, amountMinor: undefined, quantity: '1' }));
+      accepts(makeInvestment({ type, amountMinor: 500, quantity: '1' }));
+      rejects(makeInvestment({ type, amountMinor: undefined }));
+    }
     rejects(makeInvestment({ amountMinor: 0 }));
     rejects(makeInvestment({ amountMinor: -5 }));
     rejects(makeInvestment({ amountMinor: 1.5 }));
