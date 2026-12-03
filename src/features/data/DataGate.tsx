@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { FileIcon, HistoryIcon, UploadIcon } from '@/components/icons';
+import { DriveError } from '@/services/drive/driveClient';
 import { StoreError } from '@/services/storage/dataStore';
 import { useDataFile, type LoadedDataFile } from './useDataFile';
 
@@ -15,6 +16,10 @@ function explain(error: Error): Explanation {
   // useDataFile wraps store errors in a plain Error (see loadError); the original is its cause.
   const store = [error, error.cause].find((e) => e instanceof StoreError);
   const code = store?.code;
+  const drive = [error, error.cause].find((e) => e instanceof DriveError);
+  if (drive?.reason && /storageQuotaExceeded|quotaExceeded/i.test(drive.reason)) {
+    return { title: 'Your Google storage is full', Icon: FileIcon };
+  }
   switch (code) {
     case 'newer-version':
       return {

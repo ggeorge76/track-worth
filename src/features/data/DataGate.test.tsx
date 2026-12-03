@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthContext, type AuthContextValue } from '@/features/auth/authContext';
 import { workspace } from '@/services/cache/workspace';
+import { DriveError } from '@/services/drive/driveClient';
 import { StoreError } from '@/services/storage/dataStore';
 import { makeAccount, makeFile } from '@/test/builders';
 import { emptySnapshot, fakeStore } from '@/test/mockStore';
@@ -68,6 +69,20 @@ describe('DataGate', () => {
     renderGate();
     expect(await screen.findByRole('heading', { name: 'A file is missing' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('(accounts.json)');
+  });
+
+  it('says plainly when Google storage is full (Drive refused to save)', async () => {
+    fakeStore.load.mockRejectedValueOnce(
+      new DriveError('Drive request failed (403)', 'http', 403, 'storageQuotaExceeded'),
+    );
+    renderGate();
+    expect(
+      await screen.findByRole('heading', { name: 'Your Google storage is full' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Free up some space in Google Drive, Gmail or Photos.*\(403 storageQuotaExceeded\)/,
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent('internet');
   });
 
   it('has a general title for anything unexpected', async () => {

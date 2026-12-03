@@ -17,13 +17,18 @@ function world() {
   const drive = createFakeDrive();
   function device() {
     let offline = false;
+    /** When set, Drive refuses every write with this error (e.g. storage full). */
+    let writeError: DriveError | null = null;
+    const writes = new Set<keyof DriveApi>(['createJson', 'updateJson', 'createFolder']);
     const api = new Proxy(drive.api, {
       get(target, prop: keyof DriveApi) {
         const fn = target[prop];
         return (...args: unknown[]) =>
           offline
             ? Promise.reject(new DriveError('Google Drive can’t be reached', 'offline'))
-            : (fn as (...a: unknown[]) => unknown)(...args);
+            : writeError && writes.has(prop)
+              ? Promise.reject(writeError)
+              : (fn as (...a: unknown[]) => unknown)(...args);
       },
     });
     const workspace = workspaceOn(createMemoryStore());
@@ -39,6 +44,7 @@ function world() {
       workspace,
       goOffline: () => (offline = true),
       goOnline: () => (offline = false),
+      refuseWrites: (err: DriveError | null) => (writeError = err),
       /** Make a change the way the app does: commit to the engine. */
       edit: (state: SyncState, change: (d: DataFile) => DataFile) =>
         engine.commit(state, change(state.data)),
@@ -178,5 +184,24 @@ describe('opening the app', () => {
     const fresh = world().device();
     fresh.goOffline();
     await expect(fresh.engine.load()).rejects.toMatchObject({ code: 'offline' });
+  });
+
+  it('says why an upload failed when Drive gives a reason, and keeps the change until it works', async () => {
+    const { device } = world();
+    const laptop = device();
+    let state = await laptop.engine.load();
+    state = await laptop.edit(state, addBank);
+    laptop.refuseWrites(
+      new DriveError('Drive request failed (403)', 'http', 403, 'storageQuotaExceeded'),
+    );
+    state = await laptop.edit(state, setBalance('2026-11-23', 100));
+    expect(state.pending).toBe(1);
+    expect(state.uploadError).toMatch(
+      /saved on this device.*Google storage is full.*403 storageQuotaExceeded/,
+    );
+    laptop.refuseWrites(null);
+    state = await laptop.engine.load();
+    expect(state).toMatchObject({ pending: 0 });
+    expect(state.uploadError).toBeUndefined();
   });
 });

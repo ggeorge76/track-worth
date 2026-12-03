@@ -1,7 +1,7 @@
 import type { DataFile } from '@/domain/schema';
 import { threeWayMerge, type Choices, type MergeQuestion } from '@/domain/sync/merge';
 import type { PendingState, SyncedState, Workspace } from '@/services/cache/workspace';
-import { DriveError } from '@/services/drive/driveClient';
+import { describeDriveError, DriveError } from '@/services/drive/driveClient';
 import { StoreError, type DataStore } from '@/services/storage/dataStore';
 
 /**
@@ -30,6 +30,13 @@ const isConflict = (err: unknown) => err instanceof StoreError && err.code === '
 
 const UPLOAD_FAILED =
   'Couldn’t upload your changes. They’re saved on this device and will be retried.';
+
+/** Why an upload failed, in plain words; Drive's own reason when it gave one (e.g. storage full). */
+function uploadFailed(err: unknown): string {
+  return err instanceof DriveError && err.code === 'http'
+    ? `${UPLOAD_FAILED} ${describeDriveError(err)}`
+    : UPLOAD_FAILED;
+}
 
 export interface SyncEngineOptions {
   store: Pick<DataStore, 'load' | 'save'>;
@@ -70,8 +77,8 @@ export function createSyncEngine({ store, workspace, now = () => new Date() }: S
       return await finish({ data, snapshot: await store.save(remote.snapshot, data) });
     } catch (err) {
       if (isOffline(err)) return waiting(synced, pending, { offline: true });
-      // Drive changed yet again while merging: keep everything and retry on the next round.
-      return waiting(synced, pending, { uploadError: UPLOAD_FAILED });
+      // E.g. Drive changed yet again while merging: keep everything and retry on the next round.
+      return waiting(synced, pending, { uploadError: uploadFailed(err) });
     }
   }
 
@@ -84,7 +91,7 @@ export function createSyncEngine({ store, workspace, now = () => new Date() }: S
       });
     } catch (err) {
       if (isOffline(err)) return waiting(synced, pending, { offline: true });
-      if (!isConflict(err)) return waiting(synced, pending, { uploadError: UPLOAD_FAILED });
+      if (!isConflict(err)) return waiting(synced, pending, { uploadError: uploadFailed(err) });
     }
     let remote: SyncedState;
     try {
@@ -94,7 +101,7 @@ export function createSyncEngine({ store, workspace, now = () => new Date() }: S
       return waiting(
         synced,
         pending,
-        isOffline(err) ? { offline: true } : { uploadError: UPLOAD_FAILED },
+        isOffline(err) ? { offline: true } : { uploadError: uploadFailed(err) },
       );
     }
     return mergeAndUpload(synced, pending, remote, {});

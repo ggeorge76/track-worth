@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { AuthError } from '@/services/auth/desktopAuth';
 import { httpFetch } from '@/services/platform';
 
@@ -21,10 +22,61 @@ export class DriveError extends Error {
     message: string,
     readonly code: DriveErrorCode,
     readonly status?: number,
+    /** Google's reason for an error reply, e.g. `storageQuotaExceeded` (see describeDriveError). */
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'DriveError';
   }
+}
+
+/** Google API error replies: `{ error: { errors: [{ reason }], status, details: [{ reason }] } }`. */
+const errorReplySchema = z.object({
+  error: z.object({
+    errors: z.array(z.object({ reason: z.string() })).optional(),
+    details: z.array(z.object({ reason: z.string().optional() })).optional(),
+    status: z.string().optional(),
+  }),
+});
+
+/** The reason in an error reply, if it has one we can read (never throws). */
+async function reasonOf(res: Response): Promise<string | undefined> {
+  try {
+    const parsed = errorReplySchema.safeParse(await res.json());
+    if (!parsed.success) return undefined;
+    const { errors, details, status } = parsed.data.error;
+    return errors?.[0]?.reason ?? details?.find((d) => d.reason)?.reason ?? status;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A plain explanation of a Drive error reply, with a next step and, for reports, the status and
+ * Google's reason, e.g. "Your Google storage is full… (403 storageQuotaExceeded)".
+ */
+export function describeDriveError(err: DriveError): string {
+  const reason = err.reason ?? '';
+  const status = err.status ?? 0;
+  let advice: string;
+  if (/storageQuotaExceeded|quotaExceeded/i.test(reason)) {
+    advice =
+      'Your Google storage is full, so Google Drive won’t save TrackWorth’s files. Free up some space in Google Drive, Gmail or Photos, then try again.';
+  } else if (status === 429 || /rateLimitExceeded|RESOURCE_EXHAUSTED/i.test(reason)) {
+    advice = 'Google Drive is busy right now. Wait a minute, then try again.';
+  } else if (
+    status === 403 &&
+    /insufficient|forbidden|PERMISSION_DENIED|appNotAuthorized/i.test(reason)
+  ) {
+    advice =
+      'TrackWorth doesn’t have access to your Google Drive files. Sign out, sign in again, and allow access when Google asks.';
+  } else if (status >= 500) {
+    advice = 'Google Drive isn’t working properly right now. Try again in a few minutes.';
+  } else {
+    advice = 'Google Drive turned the request down. Try again later.';
+  }
+  const detail = [status ? String(status) : '', reason].filter(Boolean).join(' ');
+  return detail ? `${advice} (${detail})` : advice;
 }
 
 /** A file or folder as listed by Drive. */
@@ -86,7 +138,15 @@ export function createDriveClient({ getAccessToken, fetchImpl = httpFetch }: Dri
     }
     if (res.status === 401) throw new DriveError('Google session expired', 'unauthorized', 401);
     if (res.status === 404) throw new DriveError('File not found in Drive', 'not-found', 404);
-    if (!res.ok) throw new DriveError(`Drive request failed (${res.status})`, 'http', res.status);
+    if (!res.ok) {
+      const reason = await reasonOf(res);
+      throw new DriveError(
+        `Drive request failed (${String(res.status)}${reason ? ` ${reason}` : ''})`,
+        'http',
+        res.status,
+        reason,
+      );
+    }
     return res;
   }
 
