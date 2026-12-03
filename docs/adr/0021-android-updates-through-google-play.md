@@ -1,6 +1,6 @@
 ---
 # MADR 4.0 — https://adr.github.io/madr/
-status: Proposed
+status: Accepted
 date: 2026-12-03
 decision-makers: [project owner]
 ---
