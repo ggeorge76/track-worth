@@ -4736,6 +4736,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-play-update"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tauri-plugin-process"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5229,6 +5238,7 @@ dependencies = [
  "tauri-plugin-http",
  "tauri-plugin-log",
  "tauri-plugin-opener",
+ "tauri-plugin-play-update",
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "thiserror 2.0.21",

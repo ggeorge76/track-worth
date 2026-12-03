@@ -49,7 +49,7 @@ Windows and Linux).
 - [x] CI build of the signed AAB and APK, attached to each GitHub Release
 - [ ] Play Console: app created, internal test, Play App Signing SHA-1 in the OAuth client,
       12-tester closed test for 14 days, then production
-- [ ] Android updates through Google Play (no in-app updater on Android)
+- [x] Android updates offered in the app through Google Play's in-app update API (ADR-0021)
 
 ## M4: Account performance (ADR-0020)
 

@@ -27,3 +27,4 @@ this index. Accepted ADRs are immutable. Supersede them with a new ADR instead o
 | [0018](0018-currency-conversion.md)                         | Show totals in a base currency, with rates from Frankfurter                      | Accepted                                                           |
 | [0019](0019-android-google-sign-in.md)                      | Android sign-in with Google's native authorization API, with no stored tokens    | Accepted                                                           |
 | [0020](0020-account-performance-from-investment-entries.md) | Show how an account is performing, from dated investment entries                 | Accepted                                                           |
+| [0021](0021-android-updates-through-google-play.md)         | Offer Android updates in the app through Google Play's in-app update API         | Proposed                                                           |

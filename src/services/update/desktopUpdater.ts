@@ -12,6 +12,19 @@ export interface AvailableUpdate {
   notes: string;
   /** Download, verify and install, reporting progress 0..1 (or null if size unknown). */
   install: (onProgress?: (fraction: number | null) => void) => Promise<void>;
+  /**
+   * Set when the installer restarts the app by itself (Google Play on Android, ADR-0021), so the
+   * app mustn't restart it; `install` then rejects with `UpdateCancelled` if the user backs out.
+   */
+  restartsItself?: boolean;
+}
+
+/** The user backed out of the installer's own screen; not a failure. */
+export class UpdateCancelled extends Error {
+  constructor() {
+    super('The update was cancelled.');
+    this.name = 'UpdateCancelled';
+  }
 }
 
 function wrap(update: Update): AvailableUpdate {
