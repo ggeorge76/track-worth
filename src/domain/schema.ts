@@ -105,7 +105,7 @@ export const investmentEntrySchema = z
     recordedAt: z.iso.datetime(),
   })
   .refine((entry) => entry.amountMinor !== undefined || entry.quantity !== undefined, {
-    message: 'An investment entry needs an amount, a quantity, or both',
+    error: 'An investment entry needs an amount, a quantity, or both',
   });
 
 export const settingsSchema = z.object({
