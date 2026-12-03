@@ -73,7 +73,7 @@ src/                     React UI (runs in the Tauri webview)
     sync/                Offline-first sync engine: save on device, upload, merge or ask (ADR-0015)
     cache/               On-device storage (IndexedDB): local copy of Drive files + workspace
                          (last synced data, pending changes, display name); cleared on sign-out
-    update/              Wraps the Tauri updater + relaunch
+    update/              Updates: Tauri updater + relaunch on desktop, Google Play on Android (ADR-0021)
     export/              Saves an export: Rust save dialog in the app, download in a browser
     fx/                  Exchange rates (Frankfurter client, once-a-day device cache, own rates; ADR-0018)
   features/data/         useDataFile (load) + useUpdateDataFile (optimistic, serial, conflict-safe save)
@@ -85,6 +85,7 @@ src-tauri/               Rust app shell
                          plugins/google-auth, Play services, no stored tokens (ADR-0019)
   plugins/google-auth/   Our Android sign-in plugin (Kotlin + Rust bridge), called from Rust only
   plugins/android-files/ Our Android "Save to…" plugin for exports, called from Rust only
+  plugins/play-update/   Our Android in-app update plugin (Google Play), called from Rust only (ADR-0021)
   gen/android/           Generated Android project (package com.trackworth.app); see docs/setup/android.md
   src/export.rs          Save dialog + file write for exports (ADR-0016)
   src/config.rs          OAuth client compiled in by build.rs

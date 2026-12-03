@@ -129,6 +129,18 @@ the headers and the bottom menu pad by `env(safe-area-inset-*)`.
 - **Status bar:** `MainActivity.kt` sets white status-bar icons, because the top edge is always
   the logo navy.
 
+## Updates on Android (ADR-0021)
+
+The app's hourly update check asks Google Play (our plugin `src-tauri/plugins/play-update`, called
+from `src-tauri/src/play_update.rs`). When Play has a newer version for this user, the usual banner
+offers it; **Update** opens Play's own screen, which installs it and restarts the app.
+
+- Play only answers for copies it installed. Debug builds installed with `adb` never see an offer.
+- To try it: have the previous version installed from Play (internal or closed testing), publish
+  the next version to a track you're a tester on, then open the app. Play can take a while to
+  notice the new version.
+- Put each release on the track your test phone uses (or promote it to internal testing too).
+
 ## Exports on Android
 
 Export uses our own plugin `src-tauri/plugins/android-files`. It opens Android's "Save to…"

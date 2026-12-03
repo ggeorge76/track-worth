@@ -2,6 +2,7 @@ mod auth;
 #[cfg(desktop)]
 mod config;
 mod export;
+mod play_update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,7 +22,9 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_google_auth::init())
         // "Save to…" for exports (ADR-0016).
-        .plugin(tauri_plugin_android_files::init());
+        .plugin(tauri_plugin_android_files::init())
+        // Updates through Google Play's in-app update screen (ADR-0021).
+        .plugin(tauri_plugin_play_update::init());
 
     builder
         .manage(auth::AuthState::new())
@@ -31,6 +34,8 @@ pub fn run() {
             auth::auth_access_token,
             auth::auth_sign_out,
             export::export_save,
+            play_update::play_update_check,
+            play_update::play_update_start,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
