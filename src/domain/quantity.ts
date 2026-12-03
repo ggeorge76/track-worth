@@ -27,10 +27,18 @@ export function microsToQuantity(micros: number): string {
 }
 
 /**
- * Parse what the user typed ("12.5", "0,15", " 3 ") into a stored quantity string, or null if
- * it isn't a positive number with at most 6 decimal places.
+ * What the user typed, in the stored form's syntax: trimmed, a decimal comma read as a point, and
+ * a bare leading or trailing point completed (".0065" → "0.0065", "5." → "5").
+ */
+export function normalizeQuantityInput(input: string): string {
+  return input.trim().replace(',', '.').replace(/^\./, '0.').replace(/\.$/, '');
+}
+
+/**
+ * Parse what the user typed ("12.5", "0,15", ".0065", " 3 ") into a stored quantity string, or
+ * null if it isn't a positive number with at most 6 decimal places.
  */
 export function parseQuantityInput(input: string): string | null {
-  const micros = quantityToMicros(input.trim().replace(',', '.'));
+  const micros = quantityToMicros(normalizeQuantityInput(input));
   return micros && micros > 0 ? microsToQuantity(micros) : null;
 }

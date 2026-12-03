@@ -241,15 +241,18 @@ describe('growth on the account page (ADR-0020)', () => {
     });
   });
 
-  it('records a gift as Invested with grams and no amount', async () => {
+  it('records a gift as Invested with grams and no amount, typed as ".0065"', async () => {
     const user = userEvent.setup();
     const { client } = open('gold', tracked);
     await user.click(screen.getByRole('button', { name: 'Add investment' }));
     const dialog = screen.getByRole('dialog', { name: 'Add investment' });
-    await user.type(within(dialog).getByLabelText('Quantity (g)'), '1');
+    await user.type(within(dialog).getByLabelText('Quantity (g)'), '.0065');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(dataIn(client)?.investments.at(-1)).toMatchObject({ type: 'invested', quantity: '1' });
+      expect(dataIn(client)?.investments.at(-1)).toMatchObject({
+        type: 'invested',
+        quantity: '0.0065',
+      });
     });
     expect(dataIn(client)?.investments.at(-1)).not.toHaveProperty('amountMinor');
   });

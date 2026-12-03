@@ -25,5 +25,10 @@ describe('quantities', () => {
     expect(parseQuantityInput('-1')).toBeNull();
     expect(parseQuantityInput('')).toBeNull();
     expect(parseQuantityInput('1.1234567')).toBeNull();
+    // As typed on a phone keypad: a bare leading or trailing point.
+    expect(parseQuantityInput('.0065')).toBe('0.0065');
+    expect(parseQuantityInput(',5')).toBe('0.5');
+    expect(parseQuantityInput('5.')).toBe('5');
+    expect(parseQuantityInput('.')).toBeNull();
   });
 });

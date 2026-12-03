@@ -4,7 +4,7 @@ import { Sheet } from '@/components/Sheet';
 import { formatIsoDate } from '@/domain/dates';
 import { addInvestment, updateInvestment, type InvestmentInput } from '@/domain/investments';
 import { formatAmountInput, parseMoneyInput } from '@/domain/money';
-import { parseQuantityInput, quantityToMicros } from '@/domain/quantity';
+import { normalizeQuantityInput, parseQuantityInput, quantityToMicros } from '@/domain/quantity';
 import type { Account, InvestmentEntry, InvestmentType } from '@/domain/schema';
 import { useUpdateDataFile } from '@/features/data/useDataFile';
 import { Field, inputClass } from '../formParts';
@@ -70,7 +70,7 @@ export function InvestmentSheet({
       if (parsed > 0) amountMinor = parsed;
     }
     let stored: string | undefined;
-    const quantityText = quantity.trim().replace(',', '.');
+    const quantityText = normalizeQuantityInput(quantity);
     if (showQuantity && quantityText !== '' && quantityToMicros(quantityText) !== 0) {
       const parsed = parseQuantityInput(quantityText);
       if (parsed === null)
