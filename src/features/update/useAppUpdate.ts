@@ -1,12 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
-import { checkForUpdate, restartApp, type AvailableUpdate } from '@/services/update/desktopUpdater';
+import { checkForAppUpdate } from '@/services/update/appUpdater';
+import {
+  restartApp,
+  UpdateCancelled,
+  type AvailableUpdate,
+} from '@/services/update/desktopUpdater';
 
 /**
- * Update flow (ADR-0007):
- *  1. Every hour, ask the Tauri updater whether the latest GitHub Release is newer.
+ * Update flow (ADR-0007; Android: ADR-0021):
+ *  1. Every hour, ask whether a newer version exists: the latest GitHub Release on desktop,
+ *     Google Play on Android.
  *  2. Tell the user; do nothing until they confirm.
- *  3. On confirm: download, verify signature, install, restart.
+ *  3. On confirm: download, verify signature, install, restart. On Android, Google Play's own
+ *     screen does all of that, and backing out of it just closes it.
  */
 
 export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -26,7 +33,7 @@ export interface AppUpdate {
 export function useAppUpdate(): AppUpdate {
   const query = useQuery({
     queryKey: ['app-update'],
-    queryFn: checkForUpdate,
+    queryFn: checkForAppUpdate,
     refetchInterval: CHECK_INTERVAL_MS,
     staleTime: CHECK_INTERVAL_MS,
     // Offline or GitHub unavailable: stay quiet and try again next interval.
@@ -46,9 +53,10 @@ export function useAppUpdate(): AppUpdate {
     try {
       await latest.install(setProgress);
       setPhase('restarting');
-      await restartApp();
-    } catch {
-      setPhase('failed');
+      // Google Play restarts the app itself once the update is installed.
+      if (!latest.restartsItself) await restartApp();
+    } catch (err) {
+      setPhase(err instanceof UpdateCancelled ? 'idle' : 'failed');
     }
   }, [latest]);
 

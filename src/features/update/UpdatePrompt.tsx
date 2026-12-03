@@ -9,13 +9,18 @@ export function UpdatePrompt() {
   if (!update) return null;
 
   const busy = phase === 'installing' || phase === 'restarting';
+  const viaPlay = update.restartsItself === true;
   const status =
     phase === 'installing'
-      ? progress === null
-        ? 'Downloading…'
-        : `Downloading… ${Math.round(progress * 100)}%`
+      ? viaPlay
+        ? 'Opening Google Play…'
+        : progress === null
+          ? 'Downloading…'
+          : `Downloading… ${Math.round(progress * 100)}%`
       : phase === 'restarting'
-        ? 'Restarting…'
+        ? viaPlay
+          ? 'Installing with Google Play…'
+          : 'Restarting…'
         : null;
 
   return (
@@ -56,7 +61,7 @@ export function UpdatePrompt() {
           onClick={() => void apply()}
           disabled={busy}
         >
-          {phase === 'failed' ? 'Try again' : 'Update and restart'}
+          {phase === 'failed' ? 'Try again' : viaPlay ? 'Update' : 'Update and restart'}
         </button>
       </div>
     </div>
