@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). From the first release on, this file is maintained
 by release-please from Conventional Commit messages. Don't edit released sections by hand.
 
+## [0.1.4](https://github.com/ggeorge76/track-worth/compare/v0.1.3...v0.1.4) (2026-12-03)
+
+
+### Features
+
+* **update:** offer Android updates in the app through Google Play ([d3a2b7c](https://github.com/ggeorge76/track-worth/commit/d3a2b7c8030abf8e6898a5cee0c8b1ee3667502b))
+
 ## [0.1.3](https://github.com/ggeorge76/track-worth/compare/v0.1.2...v0.1.3) (2026-12-02)
 
 
