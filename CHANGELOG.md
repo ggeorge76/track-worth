@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). From the first release on, this file is maintained
 by release-please from Conventional Commit messages. Don't edit released sections by hand.
 
+## [0.1.3](https://github.com/ggeorge76/track-worth/compare/v0.1.2...v0.1.3) (2026-12-02)
+
+
+### Features
+
+* **data:** a calmer, clearer screen when the data can't be loaded ([196d924](https://github.com/ggeorge76/track-worth/commit/196d9244a8744fcdd7ddf1447474346498dda20c))
+* **performance:** growth card and investments on the account page ([c0a4a85](https://github.com/ggeorge76/track-worth/commit/c0a4a85dcf3095e92e60f3d08a74c811a93e93c8))
+* **performance:** growth on the account list, with a Total / Per year switch ([adbe91e](https://github.com/ggeorge76/track-worth/commit/adbe91edbd64eb01e0b3fa8190f7a2b2379cb2a0))
+* **performance:** investment entries and growth calculations (schema v5) ([1a00f4c](https://github.com/ggeorge76/track-worth/commit/1a00f4c800378034e6d7d1d70a9e1fc3178022aa))
+
 ## [0.1.2](https://github.com/ggeorge76/track-worth/compare/v0.1.1...v0.1.2) (2026-11-28)
 
 
