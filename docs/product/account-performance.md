@@ -14,12 +14,12 @@ the holding paid out to the user (interest to the bank, a sale) still counts tow
 
 ## Words used in the app
 
-| In the app                     | Stored `type` | Example                                           |
-| ------------------------------ | ------------- | ------------------------------------------------- |
-| **Invested**                   | `invested`    | Bought 10 g of gold for ₹62,000                   |
-| **Sold / redeemed**            | `sold`        | Sold 3 g for ₹21,000                              |
-| **Paid out to me**             | `paid-out`    | FD interest of ₹4,200 credited to the bank        |
-| **Reward / interest in units** | `reward`      | 0.15 g of gold added as interest (nothing to pay) |
+| In the app          | Stored `type` | Example                                                                                           |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| **Invested**        | `invested`    | Bought 10 g of gold for ₹62,000                                                                   |
+| **Sold / redeemed** | `sold`        | Sold 3 g for ₹21,000                                                                              |
+| **Paid out to me**  | `paid-out`    | FD interest of ₹4,200 credited to the bank                                                        |
+| **Reward**          | `reward`      | 0.15 g of gold added as interest, or a ₹100 bonus (nothing paid; its value is shown, not counted) |
 
 Never "negative", "debit" or "cash flow". Interest that stays inside the holding isn't entered; the
 balance already includes it.
@@ -78,11 +78,11 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - Under the card, newest first: date, kind, money, quantity, note. Short list with "Show all", like
   the balance history.
 - **Add investment** opens a popup:
-  - **Kind**: Invested · Sold · Paid out · Reward (segmented control, with a one-line hint). Reward is
-    offered only when the account has a unit, since it's recorded as a quantity;
+  - **Kind**: Invested · Sold · Paid out · Reward (segmented control, with a one-line hint);
   - **date** (default today, not in the future);
-  - **amount** (hidden for Reward);
-  - **quantity** (only with a unit; required for Reward);
+  - **amount** (_Value_ for a reward);
+  - **quantity** (only with a unit). The amount or the quantity may be left empty (or 0), but not
+    both (ADR-0022): Invested with no amount is a gift, Sold with no amount is a give-away;
   - **note**.
 - Tap an entry to edit or delete it (confirm, with Undo for a few seconds), like balances.
 - After saving an **Invested** or **Sold** entry dated today, if today's balance is missing, offer
@@ -105,6 +105,8 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 
 - Assets only, for now.
 - Amounts are positive; quantities are positive decimals with up to 6 places, stored as strings.
+  An entry needs an amount, a quantity, or both (ADR-0022). A reward's amount is its value and is
+  never counted as paid or got back.
 - Entry dates can be before the account's first balance (old holdings: one **Invested** entry with
   the average price, on a date the user picks).
 - Per year is shown only when the first entry is at least 1 year before the "as of" date, and only if

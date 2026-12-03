@@ -26,8 +26,9 @@ export function formatMoney(amountMinor: number, currency: string, locale?: stri
  */
 export function parseMoneyInput(input: string, currency: string): number | null {
   const cleaned = input.trim().replace(/[\s,_]/g, '');
-  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(cleaned);
-  if (!match) return null;
+  // A bare leading or trailing point is fine: ".5" and "5." as typed on a phone keypad.
+  const match = /^(-)?(\d*)(?:\.(\d*))?$/.exec(cleaned);
+  if (!match || !/\d/.test(cleaned)) return null;
   const [, sign, whole = '0', frac = ''] = match;
   const digits = fractionDigits(currency);
   if (frac.length > digits) return null;

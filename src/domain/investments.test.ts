@@ -79,10 +79,34 @@ describe('investment entries', () => {
         accountId: 'a',
         date: '2026-03-01',
         type: 'reward',
+        amountMinor: 999,
         quantity: '0.15',
         recordedAt: NOW.toISOString(),
       },
     ]);
+  });
+
+  it('leaves out an amount of 0, and allows either amount or quantity alone (ADR-0022)', () => {
+    let data = addInvestment(
+      file,
+      { accountId: 'a', date: '2026-02-01', type: 'invested', amountMinor: 0, quantity: '1' },
+      { now: NOW, newId: () => 'gift' },
+    );
+    data = addInvestment(
+      data,
+      { accountId: 'a', date: '2026-02-02', type: 'reward', amountMinor: 10000 },
+      { now: NOW, newId: () => 'bonus' },
+    );
+    expect(data.investments.find((e) => e.id === 'gift')).not.toHaveProperty('amountMinor');
+    expect(data.investments.find((e) => e.id === 'bonus')).toMatchObject({ amountMinor: 10000 });
+    expect(data.investments.find((e) => e.id === 'bonus')).not.toHaveProperty('quantity');
+    expect(() =>
+      addInvestment(
+        file,
+        { accountId: 'a', date: '2026-02-03', type: 'sold', amountMinor: 0 },
+        opts(),
+      ),
+    ).toThrow();
   });
 
   it('rejects invalid entries and unknown accounts', () => {

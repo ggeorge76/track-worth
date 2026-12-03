@@ -16,7 +16,7 @@ export interface InvestmentInput {
   accountId: string;
   date: string;
   type: InvestmentType;
-  /** Positive minor units; leave out for a reward. */
+  /** Positive minor units; 0 or left out means no amount (ADR-0022). */
   amountMinor?: number | undefined;
   /** Stored quantity string (see domain/quantity.ts), when the account has a unit. */
   quantity?: string | undefined;
@@ -36,8 +36,8 @@ function entryFrom(input: InvestmentInput, id: string, recordedAt: string): Inve
     accountId: input.accountId,
     date: input.date,
     type: input.type,
-    ...(input.type !== 'reward' &&
-      input.amountMinor !== undefined && { amountMinor: input.amountMinor }),
+    ...(input.amountMinor !== undefined &&
+      input.amountMinor > 0 && { amountMinor: input.amountMinor }),
     ...(input.quantity !== undefined && { quantity: input.quantity }),
     ...(note && { note }),
     recordedAt,
