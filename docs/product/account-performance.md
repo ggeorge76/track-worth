@@ -57,12 +57,22 @@ balance already includes it.
 ### Performance card (account details, under the balance)
 
 ```
-Growth                                              ✎
-+₹6,500   +6.8%
-+2.9% a year · since 1 Mar 2024
-Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
-12.2 g · avg cost ₹6,333/g · now ₹6,598/g
+Growth                                         ✎
++₹6,500.00
+[ +6.8% total ]  [ +2.9% a year ]
+Since 1 Mar 2024
+┌ Paid ───────────┐ ┌ Worth now ──────┐
+│ ₹95,000.00      │ │ ₹80,500.00      │
+├ Avg cost per g ─┤ ├ Now per g ──────┤
+│ ₹6,333.33       │ │ ₹6,598.36       │
+├ Holding ────────┤ ├ Got back ───────┤
+│ 12.2 g          │ │ ₹21,000.00      │
+└─────────────────┘ └─────────────────┘
 ```
+
+- Each figure is a labelled tile, two columns so compared figures sit side by side (paid | worth,
+  average cost | now). A tile left alone at the end spans both columns. Got back shows only when
+  something came back; the unit tiles only with a unit.
 
 - The card shows **both** total and per-year growth (there's room for both on one account); the
   Total | Per year switch is for the account list only.

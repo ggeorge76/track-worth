@@ -95,10 +95,18 @@ describe('growth on the account page (ADR-0020)', () => {
     open('gold', tracked);
     const card = screen.getByRole('region', { name: 'Growth' });
     expect(card).toHaveTextContent('+₹6,500.00');
-    expect(card).toHaveTextContent('+6.8%');
-    expect(card).toHaveTextContent(/a year · since/);
-    expect(card).toHaveTextContent('Paid ₹95,000.00 · Got back ₹21,000.00 · Worth ₹80,500.00');
-    expect(card).toHaveTextContent('12.2 g · avg cost ₹6,333.33/g · now ₹6,598.36/g');
+    expect(card).toHaveTextContent('+6.8% total');
+    expect(card).toHaveTextContent(/\+\d+(\.\d)?% a year/);
+    expect(card).toHaveTextContent(/Since /);
+    // Each figure in its own labelled tile: label (dt) → value (dd).
+    const figure = (label: string) =>
+      within(card).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+    expect(figure('Paid')).toBe('₹95,000.00');
+    expect(figure('Worth now')).toBe('₹80,500.00');
+    expect(figure('Got back')).toBe('₹21,000.00');
+    expect(figure('Holding')).toBe('12.2 g');
+    expect(figure('Avg cost per g')).toBe('₹6,333.33');
+    expect(figure('Now per g')).toBe('₹6,598.36');
     const list = screen.getByRole('region', { name: 'Investments' });
     expect(within(list).getAllByRole('button', { name: /^Edit / })).toHaveLength(3);
     expect(
