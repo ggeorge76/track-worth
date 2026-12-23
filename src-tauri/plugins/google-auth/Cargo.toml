@@ -3,7 +3,7 @@ name = "tauri-plugin-google-auth"
 version = "0.1.0"
 description = "TrackWorth's Android Google sign-in (ADR-0019). Called from Rust only."
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.94"
 publish = false
 links = "tauri-plugin-google-auth"
 
