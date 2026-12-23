@@ -7,10 +7,11 @@ by release-please from Conventional Commit messages. Don't edit released section
 
 ## [0.1.6](https://github.com/ggeorge76/track-worth/compare/v0.1.5...v0.1.6) (2026-12-23)
 
+Includes everything in 0.1.5 below: its release build failed, so 0.1.5 was never published.
+
 
 ### Bug Fixes
 
-* **build:** match the Tauri Rust crates to the JavaScript packages ([81af217](https://github.com/ggeorge76/track-worth/commit/81af21761cd5e9fdb82a853595bcaa042908a889))
 * **build:** match the Tauri Rust crates to the JavaScript packages ([351b8c6](https://github.com/ggeorge76/track-worth/commit/351b8c6ff05fe28516c5c1ee043bf85b23244fee))
 
 ## [0.1.5](https://github.com/ggeorge76/track-worth/compare/v0.1.4...v0.1.5) (2026-12-23)
