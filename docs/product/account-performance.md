@@ -14,12 +14,12 @@ the holding paid out to the user (interest to the bank, a sale) still counts tow
 
 ## Words used in the app
 
-| In the app                     | Stored `type` | Example                                           |
-| ------------------------------ | ------------- | ------------------------------------------------- |
-| **Invested**                   | `invested`    | Bought 10 g of gold for ₹62,000                   |
-| **Sold / redeemed**            | `sold`        | Sold 3 g for ₹21,000                              |
-| **Paid out to me**             | `paid-out`    | FD interest of ₹4,200 credited to the bank        |
-| **Reward / interest in units** | `reward`      | 0.15 g of gold added as interest (nothing to pay) |
+| In the app          | Stored `type` | Example                                                                                           |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| **Invested**        | `invested`    | Bought 10 g of gold for ₹62,000                                                                   |
+| **Sold / redeemed** | `sold`        | Sold 3 g for ₹21,000                                                                              |
+| **Paid out to me**  | `paid-out`    | FD interest of ₹4,200 credited to the bank                                                        |
+| **Reward**          | `reward`      | 0.15 g of gold added as interest, or a ₹100 bonus (nothing paid; its value is shown, not counted) |
 
 Never "negative", "debit" or "cash flow". Interest that stays inside the holding isn't entered; the
 balance already includes it.
@@ -57,12 +57,22 @@ balance already includes it.
 ### Performance card (account details, under the balance)
 
 ```
-Growth                                              ✎
-+₹6,500   +6.8%
-+2.9% a year · since 1 Mar 2024
-Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
-12.2 g · avg cost ₹6,333/g · now ₹6,598/g
+Growth                                         ✎
++₹6,500.00
+[ +6.8% total ]  [ +2.9% a year ]
+Since 1 Mar 2024
+┌ Paid ───────────┐ ┌ Worth now ──────┐
+│ ₹95,000.00      │ │ ₹80,500.00      │
+├ Avg cost per g ─┤ ├ Now per g ──────┤
+│ ₹6,333.33       │ │ ₹6,598.36       │
+├ Holding ────────┤ ├ Got back ───────┤
+│ 12.2 g          │ │ ₹21,000.00      │
+└─────────────────┘ └─────────────────┘
 ```
+
+- Each figure is a labelled tile, two columns so compared figures sit side by side (paid | worth,
+  average cost | now). A tile left alone at the end spans both columns. Got back shows only when
+  something came back; the unit tiles only with a unit.
 
 - The card shows **both** total and per-year growth (there's room for both on one account); the
   Total | Per year switch is for the account list only.
@@ -78,11 +88,11 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 - Under the card, newest first: date, kind, money, quantity, note. Short list with "Show all", like
   the balance history.
 - **Add investment** opens a popup:
-  - **Kind**: Invested · Sold · Paid out · Reward (segmented control, with a one-line hint). Reward is
-    offered only when the account has a unit, since it's recorded as a quantity;
+  - **Kind**: Invested · Sold · Paid out · Reward (segmented control, with a one-line hint);
   - **date** (default today, not in the future);
-  - **amount** (hidden for Reward);
-  - **quantity** (only with a unit; required for Reward);
+  - **amount** (_Value_ for a reward);
+  - **quantity** (only with a unit). The amount or the quantity may be left empty (or 0), but not
+    both (ADR-0022): Invested with no amount is a gift, Sold with no amount is a give-away;
   - **note**.
 - Tap an entry to edit or delete it (confirm, with Undo for a few seconds), like balances.
 - After saving an **Invested** or **Sold** entry dated today, if today's balance is missing, offer
@@ -105,6 +115,8 @@ Paid ₹95,000 · Got back ₹21,000 · Worth ₹80,500
 
 - Assets only, for now.
 - Amounts are positive; quantities are positive decimals with up to 6 places, stored as strings.
+  An entry needs an amount, a quantity, or both (ADR-0022). A reward's amount is its value and is
+  never counted as paid or got back.
 - Entry dates can be before the account's first balance (old holdings: one **Invested** entry with
   the average price, on a date the user picks).
 - Per year is shown only when the first entry is at least 1 year before the "as of" date, and only if

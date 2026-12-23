@@ -324,7 +324,7 @@ describe('investments.json (ADR-0020)', () => {
     ).toEqual(assemble(layout).investments);
   });
 
-  it('reads v4 files as v5, and a layout saved by an older version as having no file', () => {
+  it('reads v4 files as current, and a layout saved by an older version as having no file', () => {
     const layout = splitDataset(data, []);
     const asV4 = (file: object) => ({
       ...(JSON.parse(JSON.stringify(file)) as object),
@@ -334,7 +334,7 @@ describe('investments.json (ADR-0020)', () => {
     const accounts = parseStoredFile(accountsFileSchema, asV4(layout.accounts));
     expect(settings).toEqual({ ok: true, value: layout.settings });
     expect(accounts).toEqual({ ok: true, value: layout.accounts });
-    expect(parseStoredFile(investmentsFileSchema, { schemaVersion: 6 })).toMatchObject({
+    expect(parseStoredFile(investmentsFileSchema, { schemaVersion: 7 })).toMatchObject({
       reason: 'newer-version',
     });
     const olderLayout: Layout = { ...layout };

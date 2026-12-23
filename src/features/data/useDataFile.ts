@@ -7,7 +7,7 @@ import type { Choices } from '@/domain/sync/merge';
 import { useAuth } from '@/features/auth/authContext';
 import { fileCache } from '@/services/cache/fileCache';
 import { workspace } from '@/services/cache/workspace';
-import { createDriveClient, DriveError } from '@/services/drive/driveClient';
+import { createDriveClient, describeDriveError, DriveError } from '@/services/drive/driveClient';
 import { createDataStore, StoreError } from '@/services/storage/dataStore';
 import { createSyncEngine, type SyncState } from '@/services/sync/syncEngine';
 
@@ -54,12 +54,7 @@ function loadError(err: unknown): unknown {
   }
   if (err instanceof StoreError) return new Error(err.message, { cause: err });
   if (err instanceof DriveError && err.code === 'http') {
-    return new Error(
-      'Couldn’t load your data from Google Drive. Check your internet connection, then reload.',
-      {
-        cause: err,
-      },
-    );
+    return new Error(describeDriveError(err), { cause: err });
   }
   return err;
 }

@@ -16,11 +16,14 @@ describe('parseMoneyInput', () => {
     ['-20', 'USD', -2000],
     ['0.1', 'USD', 10],
     ['500', 'JPY', 500],
+    // As typed on a phone keypad: a bare leading or trailing point.
+    ['.5', 'USD', 50],
+    ['5.', 'USD', 500],
   ])('parses %s %s -> %d', (input, currency, expected) => {
     expect(parseMoneyInput(input, currency)).toBe(expected);
   });
 
-  it.each([['abc'], [''], ['1.234'], ['1.2.3'], ['--1']])('rejects %s', (input) => {
+  it.each([['abc'], [''], ['1.234'], ['1.2.3'], ['--1'], ['.'], ['-.']])('rejects %s', (input) => {
     expect(parseMoneyInput(input, 'USD')).toBeNull();
   });
 

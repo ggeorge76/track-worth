@@ -219,6 +219,31 @@ describe('accountPerformance', () => {
   });
 });
 
+describe('amount or quantity left out (ADR-0022)', () => {
+  it('never counts a reward’s value as paid, and counts free units as growth', () => {
+    const entries = [
+      makeInvestment({ date: '2024-01-01', amountMinor: 1000, quantity: '1' }),
+      // A gift of 1 g (no amount) and a ₹200 bonus recorded with its value.
+      makeInvestment({ date: '2024-06-01', amountMinor: undefined, quantity: '1' }),
+      makeInvestment({ date: '2024-07-01', type: 'reward', amountMinor: 200 }),
+    ];
+    const p = ok(
+      accountPerformance(
+        gold,
+        [makeEntry({ date: '2025-06-01', amountMinor: 2400 })],
+        entries,
+        '2025-06-01',
+      ),
+    );
+    expect(p).toMatchObject({ paidMinor: 1000, gotBackMinor: 0, growthMinor: 1400 });
+    expect(p.units).toMatchObject({
+      boughtMicros: 2_000_000,
+      heldMicros: 2_000_000,
+      averageCostMinor: 500,
+    });
+  });
+});
+
 describe('overallGrowth', () => {
   const inr: ToBase = {
     base: 'INR',

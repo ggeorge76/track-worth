@@ -1,4 +1,4 @@
-import { createDriveClient, DriveError, escapeQueryValue } from './driveClient';
+import { createDriveClient, describeDriveError, DriveError, escapeQueryValue } from './driveClient';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -187,5 +187,63 @@ describe('offline detection', () => {
       fetchImpl: vi.fn(),
     });
     await expect(drive.readJson('x')).rejects.toBe(expired);
+  });
+});
+
+describe('Drive error replies', () => {
+  const failing = (response: () => Response) =>
+    client(fakeFetch([['GET', /files\/f1/, response]]).impl).readJson('f1');
+
+  it('keeps Google’s reason from the reply', async () => {
+    const err = await failing(() =>
+      json(
+        { error: { code: 403, errors: [{ reason: 'storageQuotaExceeded' }], message: 'Full' } },
+        403,
+      ),
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DriveError);
+    expect(err).toMatchObject({ code: 'http', status: 403, reason: 'storageQuotaExceeded' });
+  });
+
+  it('reads the newer reply format, and copes with no readable body', async () => {
+    const newer = await failing(() =>
+      json(
+        {
+          error: { status: 'RESOURCE_EXHAUSTED', details: [{}, { reason: 'RATE_LIMIT_EXCEEDED' }] },
+        },
+        429,
+      ),
+    ).catch((e: unknown) => e);
+    expect(newer).toMatchObject({ status: 429, reason: 'RATE_LIMIT_EXCEEDED' });
+    const statusOnly = await failing(() => json({ error: { status: 'UNAVAILABLE' } }, 503)).catch(
+      (e: unknown) => e,
+    );
+    expect(statusOnly).toMatchObject({ status: 503, reason: 'UNAVAILABLE' });
+    const plain = await failing(() => new Response('Bad gateway', { status: 502 })).catch(
+      (e: unknown) => e,
+    );
+    expect(plain).toMatchObject({ code: 'http', status: 502, reason: undefined });
+    const odd = await failing(() => json({ nothing: true }, 500)).catch((e: unknown) => e);
+    expect(odd).toMatchObject({ status: 500, reason: undefined });
+  });
+
+  it('explains each kind of refusal with a next step and the details', () => {
+    const say = (status: number, reason?: string) =>
+      describeDriveError(new DriveError('x', 'http', status, reason));
+    expect(say(403, 'storageQuotaExceeded')).toBe(
+      'Your Google storage is full, so Google Drive won’t save TrackWorth’s files. Free up some space in Google Drive, Gmail or Photos, then try again. (403 storageQuotaExceeded)',
+    );
+    expect(say(429)).toMatch(/^Google Drive is busy right now.*\(429\)$/);
+    expect(say(403, 'userRateLimitExceeded')).toMatch(/^Google Drive is busy/);
+    expect(say(403, 'insufficientPermissions')).toMatch(
+      /^TrackWorth doesn’t have access.*Sign out/,
+    );
+    expect(say(503)).toMatch(/^Google Drive isn’t working properly/);
+    expect(say(400, 'badRequest')).toBe(
+      'Google Drive turned the request down. Try again later. (400 badRequest)',
+    );
+    expect(describeDriveError(new DriveError('x', 'http'))).toBe(
+      'Google Drive turned the request down. Try again later.',
+    );
   });
 });

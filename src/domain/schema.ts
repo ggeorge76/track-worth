@@ -4,6 +4,7 @@ import { migrateV1ToV2 } from './migrations/v1ToV2';
 import { dataFileV2Schema } from './migrations/v2';
 import { dataFileV3Schema } from './migrations/v3';
 import { dataFileV4Schema } from './migrations/v4';
+import { dataFileV5Schema } from './migrations/v5';
 import { DEFAULT_FINANCIAL_YEAR_START_MONTH } from './settings';
 
 /**
@@ -16,7 +17,7 @@ import { DEFAULT_FINANCIAL_YEAR_START_MONTH } from './settings';
  * - Never remove or rename a field without a migration; old files must keep loading.
  * - Money is always stored as integer minor units (cents) + ISO 4217 currency code.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const id = z.string().min(1).max(64);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code like "USD"');
@@ -80,12 +81,16 @@ export const quantitySchema = z
 export const investmentTypeSchema = z.enum(['invested', 'sold', 'paid-out', 'reward']);
 
 /**
- * Money or units moving in or out of a tracked account (ADR-0020):
- * - `invested`: the user paid `amountMinor` (and got `quantity`);
- * - `sold`: part of the holding was sold or redeemed for `amountMinor`;
+ * Money or units moving in or out of a tracked account (ADR-0020, ADR-0022):
+ * - `invested`: the user paid `amountMinor` (and got `quantity`); with no amount, the units came
+ *   free (a gift);
+ * - `sold`: part of the holding was sold or redeemed for `amountMinor`; with no amount, the units
+ *   left without money back (given away);
  * - `paid-out`: the holding paid `amountMinor` out to the user (e.g. interest to the bank);
- * - `reward`: `quantity` was added at no cost (e.g. interest paid in grams). No money moves.
- * Amounts are positive; `type` says which way they went.
+ * - `reward`: added at no cost (interest or a bonus in units, or a money reward). Its
+ *   `amountMinor`, if any, is the reward's value: it's never counted as paid or got back.
+ * Amounts are positive; `type` says which way they went. Either the amount or the quantity may be
+ * left out, but not both.
  */
 export const investmentEntrySchema = z
   .object({
@@ -99,15 +104,8 @@ export const investmentEntrySchema = z
     /** When the entry was created or last changed. */
     recordedAt: z.iso.datetime(),
   })
-  .superRefine((entry, ctx) => {
-    if (entry.type === 'reward') {
-      if (entry.amountMinor !== undefined)
-        ctx.addIssue({ code: 'custom', message: 'A reward has no amount (nothing was paid)' });
-      if (entry.quantity === undefined)
-        ctx.addIssue({ code: 'custom', message: 'A reward needs a quantity' });
-    } else if (entry.amountMinor === undefined) {
-      ctx.addIssue({ code: 'custom', message: `An "${entry.type}" entry needs an amount` });
-    }
+  .refine((entry) => entry.amountMinor !== undefined || entry.quantity !== undefined, {
+    error: 'An investment entry needs an amount, a quantity, or both',
   });
 
 export const settingsSchema = z.object({
@@ -213,6 +211,8 @@ const MIGRATIONS: Record<number, (raw: unknown) => unknown> = {
   3: (raw) => ({ ...dataFileV3Schema.parse(raw), schemaVersion: 4, netWorthHistory: [] }),
   // v5 adds investment entries (ADR-0020), none for existing data.
   4: (raw) => ({ ...dataFileV4Schema.parse(raw), schemaVersion: 5, investments: [] }),
+  // v6 only relaxes what an investment entry needs (ADR-0022): every v5 file is valid v6 data.
+  5: (raw) => ({ ...dataFileV5Schema.parse(raw), schemaVersion: 6 }),
 };
 
 /**

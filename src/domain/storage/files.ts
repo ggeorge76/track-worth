@@ -11,7 +11,8 @@ import {
 /**
  * Stored file formats in `My Drive/TrackWorth/` since data format v3 (ADR-0014). v4 added
  * `netWorthHistory` to settings.json (ADR-0017); v5 added investments.json and an optional
- * `performance` on accounts (ADR-0020). Older files are still read (see `parseStoredFile`) and are
+ * `performance` on accounts (ADR-0020); v6 lets an investment entry leave out its amount or its
+ * quantity (ADR-0022). Older files are still read (see `parseStoredFile`) and are
  * written as the current version the next time they change.
  */
 
@@ -71,12 +72,13 @@ export type StoredParse<T> =
   | { ok: false; reason: 'invalid'; message: string };
 
 /**
- * A v3 or v4 stored file as the current version. Their shapes are the same except that v3's
- * settings.json has no `netWorthHistory` (added empty). Other values pass through unchanged.
+ * A v3, v4 or v5 stored file as the current version. Their shapes are the same except that v3's
+ * settings.json has no `netWorthHistory` (added empty); v6 only accepts more (ADR-0022). Other
+ * values pass through unchanged.
  */
 function fromOlder(raw: unknown): unknown {
   const old = z
-    .looseObject({ schemaVersion: z.union([z.literal(3), z.literal(4)]) })
+    .looseObject({ schemaVersion: z.union([z.literal(3), z.literal(4), z.literal(5)]) })
     .safeParse(raw);
   if (!old.success) return raw;
   const upgraded: Record<string, unknown> = { ...old.data, schemaVersion: SCHEMA_VERSION };

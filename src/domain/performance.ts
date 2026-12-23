@@ -106,7 +106,7 @@ const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompar
 
 /**
  * The entry as money from the user's point of view: paid in (negative), got back (positive), or
- * nothing (a reward, which has no amount).
+ * nothing. A reward's amount is only its value: it was neither paid nor got back (ADR-0022).
  */
 function cashFlowOf(entry: InvestmentEntry): number {
   const amount = entry.amountMinor ?? 0;

@@ -21,12 +21,13 @@ export const INVESTMENT_HINTS: Record<InvestmentType, string> = {
   invested: 'Money you put in.',
   sold: 'Sold or redeemed: money you got back.',
   'paid-out': 'Money it paid you, like interest credited to your bank.',
-  reward: 'Added at no cost, like interest or a bonus paid in grams or units.',
+  reward: 'Added at no cost, like interest, a bonus or a gift. Its value isn’t counted as paid.',
 };
 
-/** The amount field's label per kind (rewards have no amount). */
-export const AMOUNT_LABELS: Record<Exclude<InvestmentType, 'reward'>, string> = {
+/** The amount field's label per kind. A reward's amount is only its value (ADR-0022). */
+export const AMOUNT_LABELS: Record<InvestmentType, string> = {
   invested: 'Amount paid',
   sold: 'Amount received',
   'paid-out': 'Amount paid out',
+  reward: 'Value',
 };

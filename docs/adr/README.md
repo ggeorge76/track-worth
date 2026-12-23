@@ -28,3 +28,4 @@ this index. Accepted ADRs are immutable. Supersede them with a new ADR instead o
 | [0019](0019-android-google-sign-in.md)                      | Android sign-in with Google's native authorization API, with no stored tokens    | Accepted                                                           |
 | [0020](0020-account-performance-from-investment-entries.md) | Show how an account is performing, from dated investment entries                 | Accepted                                                           |
 | [0021](0021-android-updates-through-google-play.md)         | Offer Android updates in the app through Google Play's in-app update API         | Accepted                                                           |
+| [0022](0022-investment-entries-amount-or-quantity.md)       | Let an investment entry leave out its amount or its quantity (data format v6)    | Accepted                                                           |

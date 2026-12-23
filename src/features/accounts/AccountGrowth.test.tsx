@@ -95,10 +95,18 @@ describe('growth on the account page (ADR-0020)', () => {
     open('gold', tracked);
     const card = screen.getByRole('region', { name: 'Growth' });
     expect(card).toHaveTextContent('+₹6,500.00');
-    expect(card).toHaveTextContent('+6.8%');
-    expect(card).toHaveTextContent(/a year · since/);
-    expect(card).toHaveTextContent('Paid ₹95,000.00 · Got back ₹21,000.00 · Worth ₹80,500.00');
-    expect(card).toHaveTextContent('12.2 g · avg cost ₹6,333.33/g · now ₹6,598.36/g');
+    expect(card).toHaveTextContent('+6.8% total');
+    expect(card).toHaveTextContent(/\+\d+(\.\d)?% a year/);
+    expect(card).toHaveTextContent(/Since /);
+    // Each figure in its own labelled tile: label (dt) → value (dd).
+    const figure = (label: string) =>
+      within(card).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+    expect(figure('Paid')).toBe('₹95,000.00');
+    expect(figure('Worth now')).toBe('₹80,500.00');
+    expect(figure('Got back')).toBe('₹21,000.00');
+    expect(figure('Holding')).toBe('12.2 g');
+    expect(figure('Avg cost per g')).toBe('₹6,333.33');
+    expect(figure('Now per g')).toBe('₹6,598.36');
     const list = screen.getByRole('region', { name: 'Investments' });
     expect(within(list).getAllByRole('button', { name: /^Edit / })).toHaveLength(3);
     expect(
@@ -126,7 +134,7 @@ describe('growth on the account page (ADR-0020)', () => {
     await user.click(screen.getByRole('button', { name: 'Add investment' }));
     const dialog = screen.getByRole('dialog', { name: 'Add investment' });
     await user.type(within(dialog).getByLabelText('Amount paid (INR)'), '6,500');
-    await user.type(within(dialog).getByLabelText('Quantity (g, optional)'), '1');
+    await user.type(within(dialog).getByLabelText('Quantity (g)'), '1');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(dataIn(client)?.investments).toHaveLength(5);
@@ -141,16 +149,18 @@ describe('growth on the account page (ADR-0020)', () => {
     expect(screen.getByRole('dialog', { name: 'Update balance' })).toBeInTheDocument();
   });
 
-  it('records a reward as grams with no amount, and checks what’s typed', async () => {
+  it('records a reward as grams, treating an amount of 0 as empty', async () => {
     const user = userEvent.setup();
     const { client } = open('gold', tracked);
     await user.click(screen.getByRole('button', { name: 'Add investment' }));
     const dialog = screen.getByRole('dialog', { name: 'Add investment' });
     await user.click(within(dialog).getByRole('radio', { name: 'Reward' }));
-    expect(within(dialog).queryByLabelText(/Amount/)).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Value (INR)'), '0');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter how much was added, in g.');
-    await user.type(within(dialog).getByLabelText('Quantity added (g)'), '0,15');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Enter an amount, a quantity in g, or both.',
+    );
+    await user.type(within(dialog).getByLabelText('Quantity (g)'), '0,15');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(dataIn(client)?.investments.at(-1)).toMatchObject({
@@ -169,16 +179,16 @@ describe('growth on the account page (ADR-0020)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add investment' });
     const save = within(dialog).getByRole('button', { name: 'Save' });
     await user.click(save);
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter an amount more than 0');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter an amount, a quantity in g');
     await user.type(within(dialog).getByLabelText('Amount paid (INR)'), '-5');
     await user.click(save);
     expect(within(dialog).getByRole('alert')).toHaveTextContent('without a minus sign');
     await user.clear(within(dialog).getByLabelText('Amount paid (INR)'));
     await user.type(within(dialog).getByLabelText('Amount paid (INR)'), '5');
-    await user.type(within(dialog).getByLabelText('Quantity (g, optional)'), '1.1234567');
+    await user.type(within(dialog).getByLabelText('Quantity (g)'), '1.1234567');
     await user.click(save);
     expect(within(dialog).getByRole('alert')).toHaveTextContent('up to 6 decimals');
-    await user.clear(within(dialog).getByLabelText('Quantity (g, optional)'));
+    await user.clear(within(dialog).getByLabelText('Quantity (g)'));
     const date = within(dialog).getByLabelText('Date');
     await user.clear(date);
     await user.type(date, addYears(today, 1));
@@ -217,17 +227,50 @@ describe('growth on the account page (ADR-0020)', () => {
     });
   });
 
-  it('turns tracking off but keeps the entries; rewards need a unit', async () => {
+  it('records a money reward on an account without a unit, and needs an amount there', async () => {
     const user = userEvent.setup();
     const { client } = open('gold', {
       ...tracked,
       accounts: tracked.accounts.map((a) => (a.id === 'gold' ? { ...a, performance: {} } : a)),
     });
     await user.click(screen.getByRole('button', { name: 'Add investment' }));
-    expect(screen.queryByRole('radio', { name: 'Reward' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Quantity/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add investment' });
+    expect(within(dialog).queryByLabelText(/Quantity/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Reward' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter an amount.');
+    await user.type(within(dialog).getByLabelText('Value (INR)'), '100');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(dataIn(client)?.investments.at(-1)).toMatchObject({
+        type: 'reward',
+        amountMinor: 10000,
+      });
+    });
+  });
 
+  it('records a gift as Invested with grams and no amount, typed as ".0065"', async () => {
+    const user = userEvent.setup();
+    const { client } = open('gold', tracked);
+    await user.click(screen.getByRole('button', { name: 'Add investment' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add investment' });
+    await user.type(within(dialog).getByLabelText('Quantity (g)'), '.0065');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(dataIn(client)?.investments.at(-1)).toMatchObject({
+        type: 'invested',
+        quantity: '0.0065',
+      });
+    });
+    expect(dataIn(client)?.investments.at(-1)).not.toHaveProperty('amountMinor');
+  });
+
+  it('turns tracking off but keeps the entries', async () => {
+    const user = userEvent.setup();
+    const { client } = open('gold', {
+      ...tracked,
+      accounts: tracked.accounts.map((a) => (a.id === 'gold' ? { ...a, performance: {} } : a)),
+    });
     await user.click(screen.getByRole('button', { name: 'Growth settings' }));
     const dialog = screen.getByRole('dialog', { name: 'Track growth' });
     await user.click(within(dialog).getByRole('switch'));
