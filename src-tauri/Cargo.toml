@@ -6,7 +6,7 @@ authors = ["TrackWorth contributors"]
 repository = "https://github.com/ggeorge76/track-worth"
 publish = false
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.94"
 
 [lib]
 name = "trackworth_lib"
