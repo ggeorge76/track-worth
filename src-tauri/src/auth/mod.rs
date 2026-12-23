@@ -145,7 +145,7 @@ mod platform {
     use super::{AccessToken, AuthError, AuthState, google, loopback, pkce};
     use crate::config;
 
-    const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+    const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(5);
 
     pub async fn sign_in(state: &AuthState, app: &AppHandle) -> Result<AccessToken, AuthError> {
         let client = config::oauth_client().ok_or(AuthError::NotConfigured)?;
