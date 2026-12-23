@@ -5,6 +5,21 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). From the first release on, this file is maintained
 by release-please from Conventional Commit messages. Don't edit released sections by hand.
 
+## [0.1.5](https://github.com/ggeorge76/track-worth/compare/v0.1.4...v0.1.5) (2026-12-23)
+
+
+### Features
+
+* **performance:** amount or quantity may be left empty, not both (schema v6) ([6331e70](https://github.com/ggeorge76/track-worth/commit/6331e7096d13a20d7de770d7754e7e052155051e))
+* **performance:** growth card as labelled tiles, readable at a glance ([2f1021e](https://github.com/ggeorge76/track-worth/commit/2f1021eff1fe3c275275de09e1d867be686eb991))
+
+
+### Bug Fixes
+
+* **drive:** say why Google Drive refused, with a next step ([99519f8](https://github.com/ggeorge76/track-worth/commit/99519f83c8ba22a8389e20bd305e67195a55dbd5))
+* **input:** accept a bare leading or trailing point in amounts and quantities ([ebde5c6](https://github.com/ggeorge76/track-worth/commit/ebde5c6cf29417e0846c8ef62d0edb3a38cda2f0))
+* **schema:** use zod's error option (message is deprecated) ([38b48d9](https://github.com/ggeorge76/track-worth/commit/38b48d9dcadd9fa318d4801f187d7c5b292696f1))
+
 ## [0.1.4](https://github.com/ggeorge76/track-worth/compare/v0.1.3...v0.1.4) (2026-12-03)
 
 
