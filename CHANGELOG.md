@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). From the first release on, this file is maintained
 by release-please from Conventional Commit messages. Don't edit released sections by hand.
 
+## [0.1.6](https://github.com/ggeorge76/track-worth/compare/v0.1.5...v0.1.6) (2026-12-23)
+
+Includes everything in 0.1.5 below: its release build failed, so 0.1.5 was never published.
+
+
+### Bug Fixes
+
+* **build:** match the Tauri Rust crates to the JavaScript packages ([351b8c6](https://github.com/ggeorge76/track-worth/commit/351b8c6ff05fe28516c5c1ee043bf85b23244fee))
+
 ## [0.1.5](https://github.com/ggeorge76/track-worth/compare/v0.1.4...v0.1.5) (2026-12-23)
 
 
